@@ -1,26 +1,47 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ธีม Liquid Glass: กระจกใสเบลอ ขอบสว่าง เงานุ่ม โทนพาสเทล */
+@theme {
+  --color-background: #eef0fb;
+  --color-surface: rgb(255 255 255 / 0.5);
+  --color-line: rgb(90 100 160 / 0.14);
+  --color-ink: #1c1e2e;
+  --color-muted: #646c86;
+  --color-accent: #4a6cf0;
+  --color-accent-hover: #3d5ce0;
+  --color-accent-soft: rgb(74 108 240 / 0.12);
+  --shadow-glass:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 0 0 1px rgb(255 255 255 / 0.5),
+    0 14px 44px -14px rgb(60 70 150 / 0.3);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+html {
+  min-height: 100%;
+  background-color: var(--color-background);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* พื้นหลังลายสีฟุ้งแบบวอลเปเปอร์ iOS (ตรึงอยู่กับที่ ใช้ได้ทั้ง iPad และมือถือ) */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(45rem 32rem at 12% 8%, rgb(167 139 250 / 0.55), transparent 60%),
+    radial-gradient(40rem 30rem at 92% 6%, rgb(125 211 252 / 0.6), transparent 60%),
+    radial-gradient(42rem 34rem at 85% 92%, rgb(251 182 206 / 0.5), transparent 60%),
+    radial-gradient(38rem 30rem at 8% 95%, rgb(153 246 228 / 0.45), transparent 60%);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--color-ink);
+  font-family: var(--font-noto-thai), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* กล่องพื้นขาวโปร่งทุกอันกลายเป็นกระจกฝ้า */
+.bg-surface {
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  backdrop-filter: blur(24px) saturate(1.7);
 }

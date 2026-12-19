@@ -1,0 +1,187 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import SectionCard from "@/components/ui/SectionCard";
+import DayModal from "@/components/posts/DayModal";
+import type { Clip } from "@/lib/clips";
+import { monthLabel } from "@/lib/clipStats";
+
+type Props = {
+  clips: Clip[];
+  onOpen: (id: string) => void;
+};
+
+type Basis = "publish" | "edit";
+
+const DOT: Record<string, string> = {
+  "ไอเดีย": "bg-zinc-400",
+  "ตัดแล้ว": "bg-amber-400",
+  "พร้อมลง": "bg-accent",
+  "ลงแล้ว": "bg-emerald-500",
+};
+
+const WEEK = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const keyOf = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
+
+function dayKey(clip: Clip, basis: Basis): string | null {
+  if (basis === "edit") return clip.edit_date;
+  if (!clip.publish_at) return null;
+  const d = new Date(clip.publish_at);
+  return keyOf(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+export default function ClipCalendar({ clips, onOpen }: Props) {
+  const today = new Date();
+  const [year, setYear] = useState(today.getFullYear());
+  const [month, setMonth] = useState(today.getMonth());
+  const [basis, setBasis] = useState<Basis>("publish");
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const byDay = useMemo(() => {
+    const map = new Map<string, Clip[]>();
+    for (const c of clips) {
+      const k = dayKey(c, basis);
+      if (!k) continue;
+      map.set(k, [...(map.get(k) ?? []), c]);
+    }
+    return map;
+  }, [clips, basis]);
+
+  const first = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells: (number | null)[] = [
+    ...Array(first).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ];
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  function shift(delta: number) {
+    const d = new Date(year, month + delta, 1);
+    setYear(d.getFullYear());
+    setMonth(d.getMonth());
+  }
+
+  const todayKey = keyOf(today.getFullYear(), today.getMonth(), today.getDate());
+  const noDate = basis === "publish" ? clips.filter((c) => !c.publish_at).length : 0;
+
+  const seg = (active: boolean) =>
+    `rounded-full px-4 py-1.5 text-sm transition ${
+      active ? "bg-white font-medium text-accent shadow-sm" : "text-muted hover:text-ink"
+    }`;
+
+  return (
+    <div className="space-y-5">
+      <SectionCard title="ปฏิทินคลิป" description="กดที่วันที่เพื่อดูคลิปของวันนั้น">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => shift(-1)}
+              aria-label="เดือนก่อน"
+              className="rounded-full p-2 text-muted transition hover:bg-white/70 hover:text-ink"
+            >
+              <ChevronLeft className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+            <h2 className="min-w-36 text-center text-base font-semibold">
+              {monthLabel(`${year}-${pad(month + 1)}`)}
+            </h2>
+            <button
+              type="button"
+              onClick={() => shift(1)}
+              aria-label="เดือนถัดไป"
+              className="rounded-full p-2 text-muted transition hover:bg-white/70 hover:text-ink"
+            >
+              <ChevronRight className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+          </div>
+          <div className="inline-flex gap-1 rounded-full border border-white/60 bg-white/35 p-1">
+            <button type="button" className={seg(basis === "publish")} onClick={() => setBasis("publish")}>
+              วันที่ลง
+            </button>
+            <button type="button" className={seg(basis === "edit")} onClick={() => setBasis("edit")}>
+              วันที่ตัด
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-7 gap-1.5 text-center text-xs text-muted">
+          {WEEK.map((w) => (
+            <div key={w} className="py-1">
+              {w}
+            </div>
+          ))}
+        </div>
+        <div className="mt-1 grid grid-cols-7 gap-1.5">
+          {cells.map((d, i) => {
+            if (d === null) return <div key={i} />;
+            const k = keyOf(year, month, d);
+            const list = byDay.get(k) ?? [];
+            const isSel = k === selected;
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setSelected(k)}
+                className={`flex min-h-14 flex-col items-center gap-1 rounded-2xl border p-1.5 text-sm transition md:min-h-20 ${
+                  isSel
+                    ? "border-accent bg-white/90 shadow-sm"
+                    : "border-transparent bg-white/35 hover:bg-white/60"
+                }`}
+              >
+                <span
+                  className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${
+                    k === todayKey ? "bg-accent font-semibold text-white" : ""
+                  }`}
+                >
+                  {d}
+                </span>
+                {list.length > 0 && (
+                  <span className="flex flex-wrap justify-center gap-0.5">
+                    {list.slice(0, 4).map((c) => (
+                      <span key={c.id} className={`h-1.5 w-1.5 rounded-full ${DOT[c.status] ?? "bg-zinc-400"}`} />
+                    ))}
+                    {list.length > 4 && <span className="text-[9px] text-muted">+{list.length - 4}</span>}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+          {Object.entries(DOT).map(([status, cls]) => (
+            <span key={status} className="inline-flex items-center gap-1.5">
+              <span className={`h-2 w-2 rounded-full ${cls}`} />
+              {status}
+            </span>
+          ))}
+        </div>
+        {noDate > 0 && (
+          <p className="mt-3 text-xs text-muted">
+            มี {noDate} คลิปที่ยังไม่กำหนดวันลง (จึงไม่แสดงในปฏิทิน)
+          </p>
+        )}
+      </SectionCard>
+
+      {selected && (
+        <DayModal
+          dateLabel={new Date(`${selected}T00:00:00`).toLocaleDateString("th-TH", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          })}
+          clips={byDay.get(selected) ?? []}
+          onClose={() => setSelected(null)}
+          onOpenClip={(id) => {
+            setSelected(null);
+            onOpen(id);
+          }}
+        />
+      )}
+    </div>
+  );
+}
