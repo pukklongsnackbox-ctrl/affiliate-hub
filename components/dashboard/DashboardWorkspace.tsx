@@ -4,10 +4,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  CalendarCheck,
   CalendarClock,
   CheckCircle2,
   ChevronRight,
   Coins,
+  Package,
+  Plus,
   Send,
   Wallet,
 } from "lucide-react";
@@ -170,6 +173,25 @@ export default function DashboardWorkspace() {
 
   return (
     <div className="space-y-5">
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          { href: "/posts/new", label: "เพิ่มคลิป", Icon: Plus },
+          { href: "/studio", label: "วันนี้ต้องลงอะไร", Icon: CalendarCheck },
+          { href: "/products", label: "ฟุตเทจ / สินค้า", Icon: Package },
+        ].map(({ href, label, Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            className="flex flex-col items-center gap-2 rounded-[28px] border border-white/70 bg-white/60 px-2 py-4 text-center text-xs font-medium shadow-glass backdrop-blur-2xl transition hover:bg-white/85 sm:text-sm"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft text-accent">
+              <Icon className="h-5 w-5" strokeWidth={1.75} />
+            </span>
+            {label}
+          </Link>
+        ))}
+      </div>
+
       <p className="text-sm text-muted">สรุปของ {monthLabel(data.month)}</p>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

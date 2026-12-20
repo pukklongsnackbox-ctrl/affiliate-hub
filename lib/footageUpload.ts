@@ -1,3 +1,4 @@
+import { fileMime } from "@/lib/mime";
 import { buildFootageFileName } from "@/lib/driveNaming";
 import { createFootage, nextFootageSeq } from "@/lib/footage";
 import { supabase } from "@/lib/supabase";
@@ -24,7 +25,7 @@ function put(uploadUrl: string, file: File, onProgress: (p: number) => void): Pr
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", uploadUrl);
-    xhr.setRequestHeader("Content-Type", file.type);
+    xhr.setRequestHeader("Content-Type", fileMime(file));
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
     };
@@ -60,14 +61,15 @@ export async function uploadFootageFile(
   meta: FootageMeta,
   onProgress: (percent: number) => void
 ): Promise<void> {
-  if (!file.type) throw new Error("ไม่รู้จักชนิดไฟล์");
+  const mimeType = fileMime(file);
+  if (!mimeType) throw new Error("ไม่รู้จักชนิดไฟล์ กรุณาเลือกไฟล์ภาพหรือวิดีโอ");
   const seq = await nextFootageSeq(meta.productId, meta.shootDate);
   const fileName = buildFootageFileName(meta.shootDate, meta.productName, seq, file.name);
 
   const { uploadUrl } = await post<{ uploadUrl: string }>("/api/drive/session", {
     kind: "footage",
     fileName,
-    mimeType: file.type,
+    mimeType,
     size: file.size,
     productName: meta.productName,
     shootDate: meta.shootDate,
@@ -82,7 +84,7 @@ export async function uploadFootageFile(
     file_name: fileName,
     drive_file_id: fileId,
     drive_url: url,
-    mime_type: file.type,
+    mime_type: mimeType,
     size: file.size,
     tags: meta.tags,
     status: meta.status,

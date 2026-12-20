@@ -1,3 +1,4 @@
+import { fileMime } from "@/lib/mime";
 import type { DriveKind } from "@/config/drive";
 import {
   attachDriveFile,
@@ -40,7 +41,7 @@ function putFile(
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", uploadUrl);
-    xhr.setRequestHeader("Content-Type", file.type);
+    xhr.setRequestHeader("Content-Type", fileMime(file));
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && onProgress) {
@@ -88,7 +89,8 @@ export async function uploadClipFile(
   file: File,
   onProgress?: (percent: number) => void
 ): Promise<void> {
-  if (!file.type) {
+  const mimeType = fileMime(file);
+  if (!mimeType) {
     throw new Error("ไม่รู้จักชนิดไฟล์ กรุณาเลือกไฟล์ภาพหรือวิดีโอ");
   }
 
@@ -101,7 +103,7 @@ export async function uploadClipFile(
 
   const { uploadUrl } = await callApi<{ uploadUrl: string }>(
     "/api/drive/session",
-    { kind, fileName, mimeType: file.type, size: file.size }
+    { kind, fileName, mimeType, size: file.size }
   );
 
   const fileId = await putFile(uploadUrl, file, onProgress);

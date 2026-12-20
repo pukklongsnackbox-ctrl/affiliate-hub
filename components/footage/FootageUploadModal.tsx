@@ -12,6 +12,7 @@ import ProductForm from "@/components/products/ProductForm";
 import ProductThumb from "@/components/products/ProductThumb";
 import { FOOTAGE_STATUSES, FOOTAGE_TAGS } from "@/config/footage";
 import { formatSize } from "@/lib/footage";
+import { isVideoOrImage } from "@/lib/mime";
 import { uploadFootageFile } from "@/lib/footageUpload";
 import type { Product } from "@/lib/products";
 import { enqueueUploads } from "@/lib/uploadQueue";
@@ -66,9 +67,8 @@ export default function FootageUploadModal({
 
   function addFiles(list: FileList | null) {
     if (!list) return;
-    const picked = Array.from(list).filter(
-      (f) => f.type.startsWith("video/") || f.type.startsWith("image/")
-    );
+    const picked = Array.from(list).filter(isVideoOrImage);
+    if (picked.length < list.length) setError("บางไฟล์ไม่ใช่ภาพหรือวิดีโอ จึงไม่ถูกเพิ่ม");
     setFiles((cur) => [...cur, ...picked]);
   }
 

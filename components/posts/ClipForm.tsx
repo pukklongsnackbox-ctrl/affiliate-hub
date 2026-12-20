@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, TriangleAlert } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
@@ -39,41 +39,12 @@ function todayLocal(): string {
   return new Date().toLocaleDateString("en-CA");
 }
 
-// กล่องแยกส่วนในฟอร์ม (หัวข้อ + คำอธิบายสั้นๆ)
-function Block({
-  step,
-  title,
-  hint,
-  children,
-}: {
-  step: number;
-  title: string;
-  hint?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="rounded-2xl border border-line bg-surface p-5 md:p-6">
-      <div className="mb-4 flex items-start gap-3">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
-          {step}
-        </span>
-        <div>
-          <h2 className="text-base font-semibold leading-6">{title}</h2>
-          {hint && <p className="mt-0.5 text-sm text-muted">{hint}</p>}
-        </div>
-      </div>
-      <div className="space-y-5">{children}</div>
-    </section>
-  );
-}
-
 export default function ClipForm({ clip, onDone, onCancel }: Props) {
   const editing = Boolean(clip);
   const { confirm, dialog } = useConfirm();
 
   const [description, setDescription] = useState(clip?.description ?? "");
   const [productId, setProductId] = useState(clip?.product_id ?? "");
-  const [script, setScript] = useState(clip?.script ?? "");
   const [products, setProducts] = useState<Product[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
 
@@ -96,10 +67,12 @@ export default function ClipForm({ clip, onDone, onCancel }: Props) {
   const [publishAt, setPublishAt] = useState(
     toDateTimeLocal(clip?.publish_at ?? null)
   );
-  const [status, setStatus] = useState(clip?.status ?? "ตัดแล้ว");
+  const [status, setStatus] = useState(clip?.status ?? "พร้อมลง");
   const [platforms, setPlatforms] = useState<string[]>(clip?.platforms ?? []);
-  const [caption, setCaption] = useState(clip?.caption ?? "");
-  const [hashtags, setHashtags] = useState(clip?.hashtags ?? "");
+  // แคปชั่นและแฮชแท็กรวมเป็นช่องเดียว (คลิปเก่าที่แยกไว้ จะถูกรวมให้ตอนเปิดแก้ไข)
+  const [caption, setCaption] = useState(
+    [clip?.caption, clip?.hashtags].filter((x) => x && x.trim()).join("\n\n")
+  );
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
@@ -107,8 +80,8 @@ export default function ClipForm({ clip, onDone, onCancel }: Props) {
   const [error, setError] = useState("");
 
   const bannedHits = useMemo(
-    () => findBannedWords(`${caption} ${hashtags}`),
-    [caption, hashtags]
+    () => findBannedWords(caption),
+    [caption]
   );
 
   function togglePlatform(name: string) {
@@ -121,12 +94,12 @@ export default function ClipForm({ clip, onDone, onCancel }: Props) {
     return {
       description: description.trim() || null,
       product_id: productId || null,
-      script: script.trim() || null,
+      script: clip?.script ?? null,
       status,
       edit_date: editDate,
       publish_at: publishAt ? new Date(publishAt).toISOString() : null,
       caption: caption.trim() || null,
-      hashtags: hashtags.trim() || null,
+      hashtags: null,
       platforms,
       shot_ids: shotIds,
       hook_shot_id: hookId || null,
@@ -204,220 +177,23 @@ export default function ClipForm({ clip, onDone, onCancel }: Props) {
     }
   }
 
+  const captionTemplates = templates;
+
   const body = (
     <>
-      <Block
-        step={1}
-        title="ข้อมูลคลิป"
-        hint="ชื่อคลิปตั้งให้อัตโนมัติจากวันที่ตัด เช่น 1612-2026_01 (ลำดับของคลิปในวันนั้น)"
-      >
-        <Field label="วันที่ตัดคลิป">
-          <Input
-            required
-            type="date"
-            value={editDate}
-            onChange={(e) => setEditDate(e.target.value)}
-            disabled={saving}
-          />
-        </Field>
-        <Field
-          label="คำบรรยายสั้นๆ (ไม่ใส่ก็ได้)"
-          hint="ช่วยให้รู้ว่าคลิปนี้เกี่ยวกับอะไร เช่น รีวิวหูฟังบลูทูธ"
-        >
-          <Input
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="คลิปนี้เกี่ยวกับ..."
-            disabled={saving}
-          />
-        </Field>
-        <Field
-          label="สินค้าที่รีวิว (ไม่ใส่ก็ได้)"
-          hint="ผูกกับสินค้าเพื่อให้คำนวณกำไรของสินค้าได้ (เพิ่มสินค้าที่หน้า สินค้า)"
-        >
-          <Select
-            value={productId}
-            onChange={(e) => setProductId(e.target.value)}
-            disabled={saving}
-          >
-            <option value="">ไม่ระบุสินค้า</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <ShotPicker
-          shots={shots}
-          usage={usage}
-          selected={shotIds}
-          hook={hookId}
-          onChange={(s, h) => {
-            setShotIds(s);
-            setHookId(h);
-          }}
-          disabled={saving}
-        />
-        {productId && (
-          <FootagePicker
-            footages={footages.filter((f) => f.product_id === productId)}
-            selected={footageIds}
-            onChange={setFootageIds}
-            disabled={saving}
-          />
-        )}
-      </Block>
-
-      <Block step={2} title="การลง" hint="จะลงเมื่อไหร่ ลงที่ไหน">
-        <div className="grid gap-5 md:grid-cols-2">
-          <Field label="วันและเวลาที่จะลง">
-            <Input
-              type="datetime-local"
-              value={publishAt}
-              onChange={(e) => setPublishAt(e.target.value)}
-              disabled={saving}
-            />
-          </Field>
-          <Field label="สถานะ">
-            <Select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              disabled={saving}
-            >
-              {CLIP_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        <div>
-          <span className="mb-1.5 block text-sm font-medium">แพลตฟอร์ม</span>
-          <div className="flex flex-wrap gap-2">
-            {PLATFORMS.map((name) => {
-              const on = platforms.includes(name);
-              return (
-                <button
-                  type="button"
-                  key={name}
-                  disabled={saving}
-                  onClick={() => togglePlatform(name)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition ${
-                    on
-                      ? "border-accent bg-accent-soft font-medium text-accent"
-                      : "border-line bg-surface text-muted hover:text-ink"
-                  }`}
-                >
-                  {on && <Check className="h-3.5 w-3.5" strokeWidth={2} />}
-                  {name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </Block>
-
-      <Block step={3} title="แคปชั่นและแฮชแท็ก" hint="ข้อความที่จะใช้ตอนโพสต์จริง">
-        {templates.some((t) => t.kind === "caption") && (
-          <Select
-            value=""
-            onChange={(e) => {
-              const t = templates.find((x) => x.id === e.target.value);
-              if (t) setCaption(caption.trim() ? `${caption.trim()}\n\n${t.body}` : t.body);
-            }}
-            disabled={saving}
-            aria-label="ใส่แคปชั่นจากเทมเพลต..."
-          >
-            <option value="">ใส่แคปชั่นจากเทมเพลต...</option>
-            {templates
-              .filter((t) => t.kind === "caption")
-              .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-          </Select>
-        )}
-        <Field label="แคปชั่น">
-          <Textarea
-            rows={4}
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            placeholder="พิมพ์แคปชั่นของคลิป"
-            disabled={saving}
-          />
-        </Field>
-        {templates.some((t) => t.kind === "hashtags") && (
-          <Select
-            value=""
-            onChange={(e) => {
-              const t = templates.find((x) => x.id === e.target.value);
-              if (t) setHashtags(hashtags.trim() ? `${hashtags.trim()} ${t.body}` : t.body);
-            }}
-            disabled={saving}
-            aria-label="ใส่แฮชแท็กจากเทมเพลต..."
-          >
-            <option value="">ใส่แฮชแท็กจากเทมเพลต...</option>
-            {templates
-              .filter((t) => t.kind === "hashtags")
-              .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-          </Select>
-        )}
-        <Field label="แฮชแท็ก">
-          <Input
-            value={hashtags}
-            onChange={(e) => setHashtags(e.target.value)}
-            placeholder="#รีวิว #ของดีบอกต่อ"
-            disabled={saving}
-          />
-        </Field>
-        <Field
-          label="สคริปต์ / บทพูด (ไม่ใส่ก็ได้)"
-          hint="เก็บไว้เป็นคลังไอเดียและบทพูดของคลิปนี้"
-        >
-          <Textarea
-            rows={4}
-            value={script}
-            onChange={(e) => setScript(e.target.value)}
-            placeholder="บทพูดหรือโครงเรื่องของคลิป"
-            disabled={saving}
-          />
-        </Field>
-        {bannedHits.length > 0 && (
-          <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-            <TriangleAlert
-              className="mt-0.5 h-4 w-4 shrink-0"
-              strokeWidth={1.75}
-            />
-            <div>
-              <p className="font-medium">
-                พบคำที่เสี่ยงโดนแพลตฟอร์มจำกัดการเข้าถึง
-              </p>
-              <p className="mt-1">{bannedHits.join(", ")}</p>
-            </div>
-          </div>
-        )}
-      </Block>
-
       {!editing && (
-        <Block
-          step={4}
-          title="ไฟล์ปกและคลิป"
-          hint="ส่งไป Google Drive และตั้งชื่อไฟล์ให้อัตโนมัติ (ข้ามไปเลือกทีหลังได้)"
-        >
-          <div className="grid gap-5 md:grid-cols-2">
+        <section className="rounded-[28px] border border-white/70 bg-white/55 p-5 shadow-glass backdrop-blur-2xl">
+          <h2 className="mb-1 text-base font-semibold">1. เลือกไฟล์</h2>
+          <p className="mb-4 text-sm text-muted">
+            ส่งไป Google Drive ให้เอง ตั้งชื่อไฟล์ให้อัตโนมัติ (ข้ามไปเลือกทีหลังได้)
+          </p>
+          <div className="grid gap-4 md:grid-cols-2">
             <FilePicker
               label="ปกคลิป"
               accept="image/*"
               file={coverFile}
               onChange={setCoverFile}
-              hint="รูป JPG หรือ PNG (แนะนำแนวตั้ง 9:16)"
+              hint="รูปภาพ (แนะนำแนวตั้ง)"
               disabled={saving}
             />
             <FilePicker
@@ -425,38 +201,158 @@ export default function ClipForm({ clip, onDone, onCancel }: Props) {
               accept="video/*"
               file={videoFile}
               onChange={setVideoFile}
-              hint="ไฟล์วิดีโอ เช่น MP4"
+              hint="ไฟล์วิดีโอ"
               disabled={saving}
             />
           </div>
-        </Block>
+        </section>
       )}
 
+      <section className="rounded-[28px] border border-white/70 bg-white/55 p-5 shadow-glass backdrop-blur-2xl">
+        <h2 className="mb-4 text-base font-semibold">{editing ? "ข้อมูลหลัก" : "2. สินค้าและแคปชั่น"}</h2>
+        <div className="space-y-4">
+          <Field label="สินค้าที่รีวิว (ไม่ใส่ก็ได้)">
+            <Select value={productId} onChange={(e) => setProductId(e.target.value)} disabled={saving}>
+              <option value="">ไม่ระบุสินค้า</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="แคปชั่น + แฮชแท็ก" hint="พิมพ์รวมกันได้เลย แล้วกดคัดลอกครั้งเดียวไปวางตอนโพสต์">
+            {captionTemplates.length > 0 && (
+              <div className="mb-2">
+                <Select
+                  value=""
+                  onChange={(e) => {
+                    const t = templates.find((x) => x.id === e.target.value);
+                    if (t) setCaption(caption.trim() ? `${caption.trim()}\n\n${t.body}` : t.body);
+                  }}
+                  disabled={saving}
+                  aria-label="ใส่ข้อความจากเทมเพลต"
+                >
+                  <option value="">ใส่ข้อความจากเทมเพลตที่บันทึกไว้...</option>
+                  {captionTemplates.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
+            <Textarea
+              rows={5}
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              placeholder={"พิมพ์แคปชั่นของคลิป\n#รีวิว #ของดีบอกต่อ"}
+              disabled={saving}
+            />
+          </Field>
+          {bannedHits.length > 0 && (
+            <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+              <div>
+                <p className="font-medium">พบคำที่เสี่ยงโดนแพลตฟอร์มจำกัดการเข้าถึง</p>
+                <p className="mt-1">{bannedHits.join(", ")}</p>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <details
+        open={editing}
+        className="group rounded-[28px] border border-white/70 bg-white/45 p-5 shadow-glass backdrop-blur-2xl"
+      >
+        <summary className="cursor-pointer list-none text-base font-semibold">
+          ตัวเลือกเพิ่มเติม
+          <span className="ml-2 text-sm font-normal text-muted">
+            วันที่ลง แพลตฟอร์ม สถานะ ช็อต ฟุตเทจ (ไม่ต้องกรอกก็ได้)
+          </span>
+        </summary>
+        <div className="mt-5 space-y-5">
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="วันและเวลาที่จะลง">
+              <Input type="datetime-local" value={publishAt} onChange={(e) => setPublishAt(e.target.value)} disabled={saving} />
+            </Field>
+            <Field label="สถานะ">
+              <Select value={status} onChange={(e) => setStatus(e.target.value)} disabled={saving}>
+                {CLIP_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="วันที่ตัดคลิป" hint="ใช้ตั้งชื่ออัตโนมัติ เช่น 1612-2026_01">
+              <Input type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} disabled={saving} />
+            </Field>
+            <Field label="คำบรรยายสั้นๆ">
+              <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="เช่น รีวิวหูฟังบลูทูธ" disabled={saving} />
+            </Field>
+          </div>
+          <div>
+            <span className="mb-1.5 block text-sm font-medium">แพลตฟอร์ม</span>
+            <div className="flex flex-wrap gap-2">
+              {PLATFORMS.map((name) => {
+                const on = platforms.includes(name);
+                return (
+                  <button
+                    type="button"
+                    key={name}
+                    disabled={saving}
+                    onClick={() => togglePlatform(name)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition ${
+                      on
+                        ? "border-accent bg-accent-soft font-medium text-accent"
+                        : "border-white/70 bg-white/50 text-muted hover:text-ink"
+                    }`}
+                  >
+                    {on && <Check className="h-3.5 w-3.5" strokeWidth={2} />}
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <ShotPicker
+            shots={shots}
+            usage={usage}
+            selected={shotIds}
+            hook={hookId}
+            onChange={(s, h) => {
+              setShotIds(s);
+              setHookId(h);
+            }}
+            disabled={saving}
+          />
+          {productId && (
+            <FootagePicker
+              footages={footages.filter((f) => f.product_id === productId)}
+              selected={footageIds}
+              onChange={setFootageIds}
+              disabled={saving}
+            />
+          )}
+        </div>
+      </details>
+
       {editing && (
-        <p className="text-xs text-muted">
-          เปลี่ยนหรือลบไฟล์ปกและคลิปได้ที่หน้ารายละเอียดคลิป
-        </p>
+        <p className="text-xs text-muted">เปลี่ยนหรือลบไฟล์ปกและคลิปได้ที่หน้ารายละเอียดคลิป</p>
       )}
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
       <div className="flex justify-end gap-3">
         {onCancel && (
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onCancel}
-            disabled={saving}
-          >
+          <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
             ยกเลิก
           </Button>
         )}
         <Button type="submit" disabled={saving}>
-          {saving
-            ? progress || "กำลังบันทึก..."
-            : editing
-              ? "บันทึกการแก้ไข"
-              : "บันทึกคลิป"}
+          {saving ? progress || "กำลังบันทึก..." : editing ? "บันทึกการแก้ไข" : "บันทึกคลิป"}
         </Button>
       </div>
     </>
