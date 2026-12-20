@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { clearDraft, useDraft } from "@/lib/draft";
 import { ImageDown, Upload } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
@@ -14,12 +15,10 @@ import ProductThumb from "@/components/products/ProductThumb";
 import { resizeImageToDataUrl } from "@/lib/image";
 import { fetchProductPreview } from "@/lib/productPreview";
 import {
-  commissionPerUnit,
   createProduct,
   updateProduct,
   type Product,
 } from "@/lib/products";
-import { formatBaht } from "@/lib/equipment";
 
 type Props = {
   product?: Product;
@@ -27,28 +26,26 @@ type Props = {
   onCancel: () => void;
 };
 
-export default function ProductForm({ product, onDone, onCancel }: Props) {
+export default function ProductForm({ product, onDone, onCancel: cancelProp }: Props) {
+  const dk = product ? null : "product-new"; // เก็บฉบับร่างเฉพาะตอนเพิ่มใหม่
+  const onCancel = () => {
+    clearDraft(dk);
+    cancelProp();
+  };
   const { confirm, dialog } = useConfirm();
-  const [name, setName] = useState(product?.name ?? "");
-  const [brand, setBrand] = useState(product?.brand ?? "");
-  const [platform, setPlatform] = useState(product?.platform ?? "");
-  const [price, setPrice] = useState(product ? String(product.price) : "");
-  const [rate, setRate] = useState(
-    product ? String(product.commission_rate) : ""
-  );
-  const [sampleCost, setSampleCost] = useState(
+  const [name, setName] = useDraft(dk, "name", product?.name ?? "");
+  const [brand, setBrand] = useDraft(dk, "brand", product?.brand ?? "");
+  const [platform, setPlatform] = useDraft(dk, "platform", product?.platform ?? PLATFORMS[0]);
+  const [sampleCost, setSampleCost] = useDraft(dk, "sampleCost", 
     product ? String(product.sample_cost) : ""
   );
-  const [url, setUrl] = useState(product?.product_url ?? "");
-  const [image, setImage] = useState(product?.image_url ?? "");
+  const [url, setUrl] = useDraft(dk, "url", product?.product_url ?? "");
+  const [image, setImage] = useDraft(dk, "image", product?.image_url ?? "");
   const [fetching, setFetching] = useState(false);
   const [imageNote, setImageNote] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-
-  const priceN = Number(price) || 0;
-  const rateN = Number(rate) || 0;
 
   async function pullFromLink() {
     const link = url.trim();
@@ -78,8 +75,7 @@ export default function ProductForm({ product, onDone, onCancel }: Props) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return setError("กรุณาใส่ชื่อสินค้า");
-    if (priceN < 0 || rateN < 0 || rateN > 100)
-      return setError("ราคาต้องไม่ติดลบ และค่าคอมต้องอยู่ระหว่าง 0–100%");
+    if (Number(sampleCost) < 0) return setError("ต้นทุนต้องไม่ติดลบ");
 
     if (product) {
       const ok = await confirm({
@@ -96,8 +92,9 @@ export default function ProductForm({ product, onDone, onCancel }: Props) {
       name: name.trim(),
       brand: brand || null,
       platform: platform || null,
-      price: priceN,
-      commission_rate: rateN,
+      // ราคาและ % ค่าคอมไม่ต้องกรอกแล้ว (ค่าคอมจริงมาจากไฟล์ยอดขาย) เก็บค่าเดิมไว้ถ้ามี
+      price: product?.price ?? 0,
+      commission_rate: product?.commission_rate ?? 0,
       sample_cost: Number(sampleCost) || 0,
       product_url: url.trim() || null,
       image_url: image || null,
@@ -108,6 +105,7 @@ export default function ProductForm({ product, onDone, onCancel }: Props) {
         onDone();
       } else {
         const id = await createProduct(payload);
+        clearDraft(dk);
         onDone(id);
       }
     } catch (err) {
@@ -121,29 +119,49 @@ export default function ProductForm({ product, onDone, onCancel }: Props) {
     <>
       <Modal title={product ? "แก้ไขสินค้า" : "เพิ่มสินค้ารีวิว"} onClose={onCancel}>
         <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="flex items-start gap-4 rounded-3xl border border-white/70 bg-white/50 p-4">
-            <ProductThumb src={image} alt={name || "สินค้า"} className="h-24 w-24" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <p className="text-sm font-medium">ภาพสินค้า</p>
+          <Field label="ชื่อสินค้า">
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="เช่น แผ่นปูโต๊ะหนัง PU"
+              disabled={saving}
+            />
+          </Field>
+
+          <Field label="ลิงก์สินค้า" hint="วางลิงก์แล้วระบบจะดึงรูปสินค้ามาให้เอง (ไม่ใส่ก็ได้)">
+            <Input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              onBlur={() => {
+                if (!image && url.trim() && !fetching) pullFromLink();
+              }}
+              placeholder="https://..."
+              disabled={saving}
+            />
+          </Field>
+
+          <div className="flex items-center gap-4 rounded-3xl border border-white/70 bg-white/50 p-3">
+            <ProductThumb src={image} alt={name || "สินค้า"} className="h-16 w-16 shrink-0" />
+            <div className="min-w-0 flex-1">
               <p className="text-xs text-muted">
-                วางลิงก์สินค้าในช่อง "ลิงก์สินค้า" ด้านล่าง แล้วกดดึงภาพ หรือเลือกรูปจากเครื่อง
+                {fetching ? "กำลังดึงรูปจากลิงก์..." : imageNote || (image ? "มีรูปสินค้าแล้ว" : "ยังไม่มีรูปสินค้า")}
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 <Button type="button" variant="secondary" onClick={pullFromLink} disabled={fetching || saving}>
                   <ImageDown className="h-4 w-4" strokeWidth={1.75} />
-                  {fetching ? "กำลังดึง..." : "ดึงภาพจากลิงก์"}
+                  ดึงรูป
                 </Button>
                 <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()} disabled={saving}>
                   <Upload className="h-4 w-4" strokeWidth={1.75} />
-                  เลือกรูป
+                  เลือกรูปเอง
                 </Button>
                 {image && (
                   <Button type="button" variant="secondary" onClick={() => { setImage(""); setImageNote(""); }}>
-                    ลบภาพ
+                    ลบรูป
                   </Button>
                 )}
               </div>
-              {imageNote && <p className="text-xs text-muted">{imageNote}</p>}
               <input
                 ref={fileRef}
                 type="file"
@@ -158,102 +176,50 @@ export default function ProductForm({ product, onDone, onCancel }: Props) {
             </div>
           </div>
 
-          <Field label="ชื่อสินค้า">
+          <Field
+            label="ซื้อสินค้ามารีวิวราคากี่บาท"
+            hint="ถ้าได้สินค้ามาฟรีใส่ 0 หรือเว้นว่าง ระบบนำไปหักในกำไร/ขาดทุน ส่วนค่าคอมและยอดขายมาจากไฟล์ยอดขายเอง"
+          >
             <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="เช่น หูฟังบลูทูธ รุ่น X1"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              value={sampleCost}
+              onChange={(e) => setSampleCost(e.target.value)}
+              placeholder="0"
               disabled={saving}
             />
           </Field>
 
-          <div className="grid gap-5 md:grid-cols-2">
-            <Field label="แบรนด์" hint="เลือกจากรายการ หรือเพิ่มแบรนด์ใหม่">
-              <OptionSelect
-                kind="brand"
-                value={brand}
-                onChange={setBrand}
-                placeholder="เลือกแบรนด์"
-                addLabel="เพิ่มแบรนด์ใหม่"
-                disabled={saving}
-              />
-            </Field>
-            <Field label="แพลตฟอร์มที่ขาย">
-              <Select
-                value={platform}
-                onChange={(e) => setPlatform(e.target.value)}
-                disabled={saving}
-              >
-                <option value="">เลือกแพลตฟอร์ม</option>
-                {PLATFORMS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="ราคาสินค้า (บาท)">
-              <Input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                placeholder="0"
-                disabled={saving}
-              />
-            </Field>
-            <Field
-              label="ค่าคอมมิชชั่น (%)"
-              hint={
-                priceN > 0 && rateN > 0
-                  ? `ขายได้ 1 ชิ้น ได้ค่าคอมประมาณ ${formatBaht(
-                      commissionPerUnit({ price: priceN, commission_rate: rateN })
-                    )}`
-                  : undefined
-              }
-            >
-              <Input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                max="100"
-                step="any"
-                value={rate}
-                onChange={(e) => setRate(e.target.value)}
-                placeholder="เช่น 8"
-                disabled={saving}
-              />
-            </Field>
-            <Field
-              label="ต้นทุนที่ซื้อมารีวิว (บาท)"
-              hint="ถ้าได้สินค้ามาฟรีใส่ 0 ระบบจะนำไปหักในกำไร/ขาดทุน"
-            >
-              <Input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                value={sampleCost}
-                onChange={(e) => setSampleCost(e.target.value)}
-                placeholder="0"
-                disabled={saving}
-              />
-            </Field>
-            <Field label="ลิงก์สินค้า (ไม่ใส่ก็ได้)">
-              <Input
-                type="url"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                onBlur={() => {
-                  if (!image && url.trim() && !fetching) pullFromLink();
-                }}
-                placeholder="https://..."
-                disabled={saving}
-              />
-            </Field>
-          </div>
+          <details className="rounded-3xl border border-white/70 bg-white/40 p-4">
+            <summary className="cursor-pointer list-none text-sm font-medium">
+              ตัวเลือกเพิ่มเติม
+              <span className="ml-2 font-normal text-muted">แบรนด์ แพลตฟอร์ม</span>
+            </summary>
+            <div className="mt-4 grid gap-5 md:grid-cols-2">
+              <Field label="แบรนด์">
+                <OptionSelect
+                  kind="brand"
+                  value={brand}
+                  onChange={setBrand}
+                  placeholder="เลือกแบรนด์"
+                  addLabel="เพิ่มแบรนด์ใหม่"
+                  disabled={saving}
+                />
+              </Field>
+              <Field label="แพลตฟอร์มที่ขาย">
+                <Select value={platform} onChange={(e) => setPlatform(e.target.value)} disabled={saving}>
+                  <option value="">เลือกแพลตฟอร์ม</option>
+                  {PLATFORMS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+          </details>
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 

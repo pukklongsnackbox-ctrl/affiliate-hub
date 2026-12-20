@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { hasDraft } from "@/lib/draft";
 import { Pencil, Plus, Trash2, TrendingUp, Upload } from "lucide-react";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
@@ -46,6 +47,13 @@ export default function SalesWorkspace() {
   const [notice, setNotice] = useState("");
   const [mode, setMode] = useState<Mode>("none");
   const [editing, setEditing] = useState<Sale | undefined>();
+
+  // ถ้ามีข้อมูลที่กรอกค้างไว้ (เช่นสลับแอปแล้วหน้าถูกโหลดใหม่) ให้เปิดฟอร์มเดิมกลับมาเลย
+  useEffect(() => {
+    if (hasDraft("sale-new")) {
+      setMode("form");
+    }
+  }, []);
   const [month, setMonth] = useState("");
   const [onlyUnlinked, setOnlyUnlinked] = useState(false);
   const [limit, setLimit] = useState(PAGE);

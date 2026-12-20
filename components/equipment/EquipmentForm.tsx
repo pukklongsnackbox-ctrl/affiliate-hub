@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { clearDraft, useDraft } from "@/lib/draft";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
 import Input from "@/components/ui/Input";
@@ -20,16 +21,21 @@ type Props = {
   onCancel: () => void;
 };
 
-export default function EquipmentForm({ item, onDone, onCancel }: Props) {
+export default function EquipmentForm({ item, onDone, onCancel: cancelProp }: Props) {
+  const dk = item ? null : "equipment-new";
+  const onCancel = () => {
+    clearDraft(dk);
+    cancelProp();
+  };
   const { confirm, dialog } = useConfirm();
-  const [name, setName] = useState(item?.name ?? "");
-  const [category, setCategory] = useState(item?.category ?? "");
-  const [price, setPrice] = useState(item ? String(item.price) : "");
-  const [channel, setChannel] = useState(item?.purchase_channel ?? "");
-  const [date, setDate] = useState(
+  const [name, setName] = useDraft(dk, "name", item?.name ?? "");
+  const [category, setCategory] = useDraft(dk, "category", item?.category ?? "");
+  const [price, setPrice] = useDraft(dk, "price", item ? String(item.price) : "");
+  const [channel, setChannel] = useDraft(dk, "channel", item?.purchase_channel ?? "");
+  const [date, setDate] = useDraft(dk, "date", 
     item?.purchase_date ?? new Date().toLocaleDateString("en-CA")
   );
-  const [note, setNote] = useState(item?.note ?? "");
+  const [note, setNote] = useDraft(dk, "note", item?.note ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -63,6 +69,7 @@ export default function EquipmentForm({ item, onDone, onCancel }: Props) {
     try {
       if (item) await updateEquipment(item.id, payload);
       else await createEquipment(payload);
+      clearDraft(dk);
       onDone();
     } catch (err) {
       const message = (err as { message?: string })?.message;

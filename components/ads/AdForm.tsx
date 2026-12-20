@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { clearDraft, useDraft } from "@/lib/draft";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
 import Input from "@/components/ui/Input";
@@ -20,19 +21,24 @@ type Props = {
   onCancel: () => void;
 };
 
-export default function AdForm({ ad, clips, presetClipId, onDone, onCancel }: Props) {
+export default function AdForm({ ad, clips, presetClipId, onDone, onCancel: cancelProp }: Props) {
+  const dk = ad ? null : "ad-new";
+  const onCancel = () => {
+    clearDraft(dk);
+    cancelProp();
+  };
   const { confirm, dialog } = useConfirm();
-  const [clipId, setClipId] = useState(ad?.clip_id ?? presetClipId ?? "");
-  const [platform, setPlatform] = useState<string>(ad?.platform ?? PLATFORMS[0]);
-  const [date, setDate] = useState(
+  const [clipId, setClipId] = useDraft(dk, "clipId", ad?.clip_id ?? presetClipId ?? "");
+  const [platform, setPlatform] = useDraft<string>(dk, "platform", ad?.platform ?? PLATFORMS[0]);
+  const [date, setDate] = useDraft(dk, "date", 
     ad?.start_date ?? new Date().toLocaleDateString("en-CA")
   );
-  const [budget, setBudget] = useState(ad ? String(ad.budget) : "");
-  const [impressions, setImpressions] = useState(ad ? String(ad.impressions) : "");
-  const [clicks, setClicks] = useState(ad ? String(ad.clicks) : "");
-  const [orders, setOrders] = useState(ad ? String(ad.orders) : "");
-  const [sales, setSales] = useState(ad ? String(ad.sales_amount) : "");
-  const [note, setNote] = useState(ad?.note ?? "");
+  const [budget, setBudget] = useDraft(dk, "budget", ad ? String(ad.budget) : "");
+  const [impressions, setImpressions] = useDraft(dk, "impressions", ad ? String(ad.impressions) : "");
+  const [clicks, setClicks] = useDraft(dk, "clicks", ad ? String(ad.clicks) : "");
+  const [orders, setOrders] = useDraft(dk, "orders", ad ? String(ad.orders) : "");
+  const [sales, setSales] = useDraft(dk, "sales", ad ? String(ad.sales_amount) : "");
+  const [note, setNote] = useDraft(dk, "note", ad?.note ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -68,6 +74,7 @@ export default function AdForm({ ad, clips, presetClipId, onDone, onCancel }: Pr
     try {
       if (ad) await updateAd(ad.id, payload);
       else await createAd(payload);
+      clearDraft(dk);
       onDone();
     } catch (err) {
       const message = (err as { message?: string })?.message;

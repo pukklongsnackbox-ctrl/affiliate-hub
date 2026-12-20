@@ -152,8 +152,7 @@ export default function FootageUploadModal({
 
         {product && (
           <p className="rounded-2xl bg-white/50 px-4 py-2.5 text-xs text-muted">
-            ข้อมูลสินค้า: {[product.brand, product.platform].filter(Boolean).join(" · ") || "ยังไม่ระบุแบรนด์/แพลตฟอร์ม"} ·
-            ค่าคอม {product.commission_rate}% · แก้ไขข้อมูลสินค้าได้ที่แท็บ รายการสินค้า
+            ซื้อมารีวิว {product.sample_cost} บาท · แก้ไขข้อมูลสินค้าได้ที่แท็บ รายการสินค้า
           </p>
         )}
 
@@ -184,7 +183,7 @@ export default function FootageUploadModal({
         <input
           ref={inputRef}
           type="file"
-          accept="video/*,image/*"
+          // ไม่ใส่ accept ตั้งใจ: ถ้าใส่ iPhone จะแปลง HEIC/วิดีโอทุกไฟล์ก่อนส่ง ทำให้ช้ามาก
           multiple
           className="hidden"
           onChange={(e) => {

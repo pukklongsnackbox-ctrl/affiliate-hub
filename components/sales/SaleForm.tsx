@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { clearDraft, useDraft } from "@/lib/draft";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
 import Input from "@/components/ui/Input";
@@ -26,18 +27,23 @@ export default function SaleForm({
   clips,
   products,
   onDone,
-  onCancel,
+  onCancel: cancelProp,
 }: Props) {
   const { confirm, dialog } = useConfirm();
-  const [clipId, setClipId] = useState(sale?.clip_id ?? "");
-  const [productId, setProductId] = useState(sale?.product_id ?? "");
-  const [platform, setPlatform] = useState(sale?.platform ?? PLATFORMS[0]);
-  const [date, setDate] = useState(
+  const dk = sale ? null : "sale-new";
+  const onCancel = () => {
+    clearDraft(dk);
+    cancelProp();
+  };
+  const [clipId, setClipId] = useDraft(dk, "clipId", sale?.clip_id ?? "");
+  const [productId, setProductId] = useDraft(dk, "productId", sale?.product_id ?? "");
+  const [platform, setPlatform] = useDraft(dk, "platform", sale?.platform ?? PLATFORMS[0]);
+  const [date, setDate] = useDraft(dk, "date", 
     sale?.order_date ?? new Date().toLocaleDateString("en-CA")
   );
-  const [orders, setOrders] = useState(sale ? String(sale.orders) : "1");
-  const [amount, setAmount] = useState(sale ? String(sale.sales_amount) : "");
-  const [commission, setCommission] = useState(
+  const [orders, setOrders] = useDraft(dk, "orders", sale ? String(sale.orders) : "1");
+  const [amount, setAmount] = useDraft(dk, "amount", sale ? String(sale.sales_amount) : "");
+  const [commission, setCommission] = useDraft(dk, "commission", 
     sale ? String(sale.commission_amount) : ""
   );
   const [saving, setSaving] = useState(false);
@@ -87,6 +93,7 @@ export default function SaleForm({
     try {
       if (sale) await updateSale(sale.id, payload);
       else await createSale(payload);
+      clearDraft(dk);
       onDone();
     } catch (err) {
       const message = (err as { message?: string })?.message;

@@ -27,6 +27,8 @@ import { toDateTimeLocal } from "@/lib/format";
 import { fetchProducts, type Product } from "@/lib/products";
 import { fetchShots, shotUsage, type Shot } from "@/lib/shots";
 import { fetchTemplates, type Template } from "@/lib/templates";
+import { fileMime } from "@/lib/mime";
+import { clearDraft, useDraft } from "@/lib/draft";
 import { enqueueUploads } from "@/lib/uploadQueue";
 
 type Props = {
@@ -39,21 +41,28 @@ function todayLocal(): string {
   return new Date().toLocaleDateString("en-CA");
 }
 
-export default function ClipForm({ clip, onDone, onCancel }: Props) {
+export default function ClipForm({ clip, onDone, onCancel: cancelProp }: Props) {
   const editing = Boolean(clip);
+  const dk = clip ? null : "clip-new";
+  const onCancel = cancelProp
+    ? () => {
+        clearDraft(dk);
+        cancelProp();
+      }
+    : undefined;
   const { confirm, dialog } = useConfirm();
 
-  const [description, setDescription] = useState(clip?.description ?? "");
-  const [productId, setProductId] = useState(clip?.product_id ?? "");
+  const [description, setDescription] = useDraft(dk, "description", clip?.description ?? "");
+  const [productId, setProductId] = useDraft(dk, "productId", clip?.product_id ?? "");
   const [products, setProducts] = useState<Product[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
 
   const [shots, setShots] = useState<Shot[]>([]);
   const [allClips, setAllClips] = useState<Clip[]>([]);
   const [footages, setFootages] = useState<Footage[]>([]);
-  const [shotIds, setShotIds] = useState<string[]>(clip?.shot_ids ?? []);
-  const [hookId, setHookId] = useState(clip?.hook_shot_id ?? "");
-  const [footageIds, setFootageIds] = useState<string[]>(clip?.footage_ids ?? []);
+  const [shotIds, setShotIds] = useDraft<string[]>(dk, "shotIds", clip?.shot_ids ?? []);
+  const [hookId, setHookId] = useDraft(dk, "hookId", clip?.hook_shot_id ?? "");
+  const [footageIds, setFootageIds] = useDraft<string[]>(dk, "footageIds", clip?.footage_ids ?? []);
 
   useEffect(() => {
     fetchProducts().then(setProducts).catch(() => setProducts([]));
@@ -63,14 +72,14 @@ export default function ClipForm({ clip, onDone, onCancel }: Props) {
     fetchFootages().then(setFootages).catch(() => setFootages([]));
   }, []);
   const usage = useMemo(() => shotUsage(allClips, clip?.id), [allClips, clip?.id]);
-  const [editDate, setEditDate] = useState(clip?.edit_date ?? todayLocal());
-  const [publishAt, setPublishAt] = useState(
+  const [editDate, setEditDate] = useDraft(dk, "editDate", clip?.edit_date ?? todayLocal());
+  const [publishAt, setPublishAt] = useDraft(dk, "publishAt", 
     toDateTimeLocal(clip?.publish_at ?? null)
   );
-  const [status, setStatus] = useState(clip?.status ?? "พร้อมลง");
-  const [platforms, setPlatforms] = useState<string[]>(clip?.platforms ?? []);
+  const [status, setStatus] = useDraft(dk, "status", clip?.status ?? "พร้อมลง");
+  const [platforms, setPlatforms] = useDraft<string[]>(dk, "platforms", clip?.platforms ?? []);
   // แคปชั่นและแฮชแท็กรวมเป็นช่องเดียว (คลิปเก่าที่แยกไว้ จะถูกรวมให้ตอนเปิดแก้ไข)
-  const [caption, setCaption] = useState(
+  const [caption, setCaption] = useDraft(dk, "caption", 
     [clip?.caption, clip?.hashtags].filter((x) => x && x.trim()).join("\n\n")
   );
   const [coverFile, setCoverFile] = useState<File | null>(null);
@@ -83,6 +92,16 @@ export default function ClipForm({ clip, onDone, onCancel }: Props) {
     () => findBannedWords(caption),
     [caption]
   );
+
+  // ตรวจชนิดไฟล์เอง (ไม่ใช้ accept เพราะ iPhone จะแปลงไฟล์ก่อนส่งทำให้ช้ามาก)
+  function pick(file: File | null, prefix: string, set: (f: File | null) => void, label: string) {
+    if (file && !fileMime(file).startsWith(prefix)) {
+      setError(`ไฟล์${label}ต้องเป็น${prefix === "image/" ? "รูปภาพ" : "วิดีโอ"}`);
+      return;
+    }
+    setError("");
+    set(file);
+  }
 
   function togglePlatform(name: string) {
     setPlatforms((prev) =>
@@ -164,6 +183,7 @@ export default function ClipForm({ clip, onDone, onCancel }: Props) {
         "บันทึกคลิปแล้ว กำลังอัปโหลดไฟล์ไป Google Drive เบื้องหลัง ดูความคืบหน้าที่กล่องมุมขวาล่าง (อย่าปิดแท็บเบราว์เซอร์จนกว่าจะเสร็จ)";
     }
 
+    clearDraft(dk);
     setSaving(false);
     onDone(notice);
   }
@@ -190,17 +210,17 @@ export default function ClipForm({ clip, onDone, onCancel }: Props) {
           <div className="grid gap-4 md:grid-cols-2">
             <FilePicker
               label="ปกคลิป"
-              accept="image/*"
+              accept=""
               file={coverFile}
-              onChange={setCoverFile}
+              onChange={(f) => pick(f, "image/", setCoverFile, "ปก")}
               hint="รูปภาพ (แนะนำแนวตั้ง)"
               disabled={saving}
             />
             <FilePicker
               label="ไฟล์คลิป"
-              accept="video/*"
+              accept=""
               file={videoFile}
-              onChange={setVideoFile}
+              onChange={(f) => pick(f, "video/", setVideoFile, "คลิป")}
               hint="ไฟล์วิดีโอ"
               disabled={saving}
             />

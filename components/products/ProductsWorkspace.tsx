@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { hasDraft } from "@/lib/draft";
 import {
   ExternalLink,
   Film,
@@ -24,7 +25,6 @@ import { fetchClips, type Clip } from "@/lib/clips";
 import { formatBaht } from "@/lib/equipment";
 import { productStat, type ProductStat } from "@/lib/profit";
 import {
-  commissionPerUnit,
   fetchProducts,
   trashProduct,
   type Product,
@@ -104,6 +104,13 @@ export default function ProductsWorkspace() {
   // undefined = ปิด, null = เปิดอัปโหลดโดยยังไม่เลือกสินค้า, string = เลือกสินค้านั้นไว้ก่อน
   const [uploadFor, setUploadFor] = useState<string | null | undefined>(undefined);
   const [editing, setEditing] = useState<Product | undefined>();
+
+  // ถ้ามีข้อมูลที่กรอกค้างไว้ (เช่นสลับแอปแล้วหน้าถูกโหลดใหม่) ให้เปิดฟอร์มเดิมกลับมาเลย
+  useEffect(() => {
+    if (hasDraft("product-new")) {
+      setFormOpen(true);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -348,8 +355,7 @@ export default function ProductsWorkspace() {
                             "ยังไม่ระบุแบรนด์/แพลตฟอร์ม"}
                         </p>
                         <p className="mt-1 text-xs text-muted">
-                          ราคา {formatBaht(product.price)} · ค่าคอม {product.commission_rate}% (ชิ้นละ{" "}
-                          {formatBaht(commissionPerUnit(product))})
+                          ซื้อมารีวิว {formatBaht(product.sample_cost)}
                         </p>
                       </div>
                     </div>

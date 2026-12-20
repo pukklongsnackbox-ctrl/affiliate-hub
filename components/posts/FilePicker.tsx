@@ -5,7 +5,7 @@ import { Upload, X } from "lucide-react";
 
 type Props = {
   label: string;
-  accept: string;
+  accept: string; // เว้นว่าง = ไม่จำกัด (iPhone จะไม่แปลงไฟล์ให้ ทำให้เร็วขึ้นมาก)
   file: File | null;
   onChange: (file: File | null) => void;
   hint?: string;
@@ -28,7 +28,7 @@ export default function FilePicker({
       <input
         ref={inputRef}
         type="file"
-        accept={accept}
+        accept={accept || undefined}
         className="hidden"
         onChange={(e) => {
           const picked = e.target.files?.[0] ?? null;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { hasDraft } from "@/lib/draft";
 import { Megaphone, Pencil, Plus, Rocket, Trash2 } from "lucide-react";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
@@ -45,6 +46,13 @@ export default function AdsWorkspace() {
   const [error, setError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Ad | undefined>();
+
+  // ถ้ามีข้อมูลที่กรอกค้างไว้ (เช่นสลับแอปแล้วหน้าถูกโหลดใหม่) ให้เปิดฟอร์มเดิมกลับมาเลย
+  useEffect(() => {
+    if (hasDraft("ad-new")) {
+      setFormOpen(true);
+    }
+  }, []);
   const [preset, setPreset] = useState<string | undefined>();
 
   const load = useCallback(async () => {
