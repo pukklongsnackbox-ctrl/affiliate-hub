@@ -1,21 +1,6 @@
-import { Plus } from "lucide-react";
-import AppShell from "@/components/layout/AppShell";
-import Button from "@/components/ui/Button";
-import PostsWorkspace from "@/components/posts/PostsWorkspace";
+import { redirect } from "next/navigation";
 
-export default function PostsPage() {
-  return (
-    <AppShell
-      title="ลงงาน"
-      description="สรุปรายเดือนและปฏิทินคลิป"
-      action={
-        <Button href="/posts/new">
-          <Plus className="h-4 w-4" strokeWidth={2} />
-          เพิ่มคลิป
-        </Button>
-      }
-    >
-      <PostsWorkspace />
-    </AppShell>
-  );
+// หน้าลงงานเดิมถูกรวมไว้ในหน้าสินค้าแล้ว
+export default function PostsRedirect() {
+  redirect("/products");
 }

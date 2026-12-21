@@ -1,11 +1,10 @@
 import {
   LayoutDashboard,
-  CalendarClock,
   ShoppingBag,
+  CalendarDays,
   TrendingUp,
   Megaphone,
   Camera,
-  Clapperboard,
   type LucideIcon,
 } from "lucide-react";
 
@@ -19,10 +18,9 @@ export type NavItem = {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "ภาพรวม", href: "/dashboard", icon: LayoutDashboard },
-  { label: "ลงงาน", href: "/posts", icon: CalendarClock },
-  { label: "คอนเทนต์", href: "/studio", icon: Clapperboard },
+  { label: "คอนเทนต์", href: "/studio", icon: CalendarDays },
   { label: "สินค้า", href: "/products", icon: ShoppingBag },
-  { label: "ยอดขาย", href: "/sales", icon: TrendingUp },
-  { label: "โฆษณา", href: "/ads", icon: Megaphone },
   { label: "อุปกรณ์", href: "/equipment", icon: Camera },
+  { label: "โฆษณา", href: "/ads", icon: Megaphone },
+  { label: "ยอดขาย", href: "/sales", icon: TrendingUp },
 ];

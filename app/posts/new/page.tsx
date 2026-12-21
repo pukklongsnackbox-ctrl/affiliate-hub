@@ -9,7 +9,7 @@ export default function NewClipPage() {
       title="เพิ่มคลิป"
       description="กรอกทีละส่วน ส่วนไหนยังไม่พร้อมข้ามไปก่อนได้"
       action={
-        <Button href="/posts" variant="secondary">
+        <Button href="/products" variant="secondary">
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
           กลับ
         </Button>

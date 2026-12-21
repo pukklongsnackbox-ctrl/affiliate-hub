@@ -5,11 +5,15 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import SectionCard from "@/components/ui/SectionCard";
 import DayModal from "@/components/posts/DayModal";
 import type { Clip } from "@/lib/clips";
+import { todoCoversDay, type Todo } from "@/lib/todos";
 import { monthLabel } from "@/lib/clipStats";
 
 type Props = {
   clips: Clip[];
+  todos?: Todo[];
   onOpen: (id: string) => void;
+  onTodosChanged?: () => void;
+  initialDay?: string | null; // เปิดวันนี้ทันที (เช่นมาจากการแจ้งเตือน)
 };
 
 type Basis = "publish" | "edit";
@@ -33,12 +37,13 @@ function dayKey(clip: Clip, basis: Basis): string | null {
   return keyOf(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
-export default function ClipCalendar({ clips, onOpen }: Props) {
+export default function ClipCalendar({ clips, todos = [], onOpen, onTodosChanged = () => {}, initialDay }: Props) {
   const today = new Date();
-  const [year, setYear] = useState(today.getFullYear());
-  const [month, setMonth] = useState(today.getMonth());
+  const init = initialDay ? new Date(`${initialDay}T00:00:00`) : today;
+  const [year, setYear] = useState(init.getFullYear());
+  const [month, setMonth] = useState(init.getMonth());
   const [basis, setBasis] = useState<Basis>("publish");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialDay ?? null);
 
   const byDay = useMemo(() => {
     const map = new Map<string, Clip[]>();
@@ -74,7 +79,7 @@ export default function ClipCalendar({ clips, onOpen }: Props) {
 
   return (
     <div className="space-y-5">
-      <SectionCard title="ปฏิทินคลิป" description="กดที่วันที่เพื่อดูคลิปของวันนั้น">
+      <SectionCard title="ปฏิทิน" description="กดที่วันที่เพื่อจด To do และดูคลิปที่ตั้งลง">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1">
             <button
@@ -119,6 +124,7 @@ export default function ClipCalendar({ clips, onOpen }: Props) {
             if (d === null) return <div key={i} />;
             const k = keyOf(year, month, d);
             const list = byDay.get(k) ?? [];
+            const dayTodos = todos.filter((t) => todoCoversDay(t, k));
             const isSel = k === selected;
             return (
               <button
@@ -138,8 +144,13 @@ export default function ClipCalendar({ clips, onOpen }: Props) {
                 >
                   {d}
                 </span>
-                {list.length > 0 && (
+                {(list.length > 0 || dayTodos.length > 0) && (
                   <span className="flex flex-wrap justify-center gap-0.5">
+                    {dayTodos.length > 0 && (
+                      <span
+                        className={`h-1.5 w-3 rounded-full ${dayTodos.every((t) => t.done) ? "bg-emerald-300" : "bg-pink-400"}`}
+                      />
+                    )}
                     {list.slice(0, 4).map((c) => (
                       <span key={c.id} className={`h-1.5 w-1.5 rounded-full ${DOT[c.status] ?? "bg-zinc-400"}`} />
                     ))}
@@ -152,6 +163,10 @@ export default function ClipCalendar({ clips, onOpen }: Props) {
         </div>
 
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-3 rounded-full bg-pink-400" />
+            To do
+          </span>
           {Object.entries(DOT).map(([status, cls]) => (
             <span key={status} className="inline-flex items-center gap-1.5">
               <span className={`h-2 w-2 rounded-full ${cls}`} />
@@ -168,6 +183,9 @@ export default function ClipCalendar({ clips, onOpen }: Props) {
 
       {selected && (
         <DayModal
+          dayKey={selected}
+          todos={todos.filter((t) => todoCoversDay(t, selected))}
+          onTodosChanged={onTodosChanged}
           dateLabel={new Date(`${selected}T00:00:00`).toLocaleDateString("th-TH", {
             weekday: "long",
             day: "numeric",

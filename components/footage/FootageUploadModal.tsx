@@ -5,7 +5,7 @@ import { Film, Plus, Upload, X } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
 import Input from "@/components/ui/Input";
-import Modal from "@/components/ui/Modal";
+import Frame from "@/components/ui/Frame";
 import Select from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
 import ProductForm from "@/components/products/ProductForm";
@@ -22,7 +22,8 @@ type Props = {
   presetProductId?: string;
   reloadProducts: () => Promise<void>;
   onCancel: () => void;
-  onQueued: (message: string) => void;
+  onQueued: (message: string, productId?: string) => void;
+  page?: boolean; // true = แสดงเต็มหน้า
 };
 
 const NEW = "__new__";
@@ -34,6 +35,7 @@ export default function FootageUploadModal({
   reloadProducts,
   onCancel,
   onQueued,
+  page,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [productId, setProductId] = useState(presetProductId ?? products[0]?.id ?? "");
@@ -98,12 +100,14 @@ export default function FootageUploadModal({
       }))
     );
     onQueued(
-      `เริ่มอัปโหลด ${files.length} ไฟล์เบื้องหลังแล้ว ดูความคืบหน้าได้ที่กล่องมุมขวาล่าง (อย่าปิดแท็บเบราว์เซอร์จนกว่าจะเสร็จ)`
+      `เริ่มอัปโหลด ${files.length} ไฟล์เบื้องหลังแล้ว ดูความคืบหน้าได้ที่ปุ่มมุมขวาล่าง (อย่าปิดแท็บเบราว์เซอร์จนกว่าจะเสร็จ)`,
+      product.id
     );
   }
 
   return (
-    <Modal
+    <Frame
+      page={page}
       title="อัปโหลดฟุตเทจ"
       description="กดอัปโหลดแล้วปิดหน้านี้ได้เลย ระบบอัปโหลดต่อเบื้องหลัง จัดเข้าโฟลเดอร์ ฟุตเทจ / สินค้า / วันที่ ใน Drive ให้เอง"
       onClose={onCancel}
@@ -152,7 +156,7 @@ export default function FootageUploadModal({
 
         {product && (
           <p className="rounded-2xl bg-white/50 px-4 py-2.5 text-xs text-muted">
-            ซื้อมารีวิว {product.sample_cost} บาท · แก้ไขข้อมูลสินค้าได้ที่แท็บ รายการสินค้า
+            ซื้อมารีวิว {product.sample_cost} บาท · แก้ไขข้อมูลสินค้าได้ในหน้าสินค้า
           </p>
         )}
 
@@ -237,6 +241,6 @@ export default function FootageUploadModal({
           </div>
         </div>
       </div>
-    </Modal>
+    </Frame>
   );
 }

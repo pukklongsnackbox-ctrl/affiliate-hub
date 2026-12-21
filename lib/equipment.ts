@@ -8,6 +8,9 @@ export type EquipmentItem = {
   purchase_channel: string | null;
   purchase_date: string;
   note: string | null;
+  product_url: string | null; // ลิงก์สินค้า (ถ้ามี)
+  image_url: string | null; // ภาพอุปกรณ์
+  product_id: string | null; // ผูกกับสินค้ารีวิวชิ้นเดียวกัน
   created_at: string;
 };
 
@@ -18,6 +21,9 @@ export type NewEquipmentItem = {
   purchase_channel: string | null;
   purchase_date: string;
   note: string | null;
+  product_url: string | null;
+  image_url: string | null;
+  product_id: string | null;
 };
 
 export async function fetchEquipment(): Promise<EquipmentItem[]> {

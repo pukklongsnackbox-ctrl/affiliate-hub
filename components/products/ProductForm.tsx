@@ -14,6 +14,7 @@ import { PLATFORMS } from "@/config/settings";
 import ProductThumb from "@/components/products/ProductThumb";
 import { resizeImageToDataUrl } from "@/lib/image";
 import { fetchProductPreview } from "@/lib/productPreview";
+import { fetchEquipment, updateEquipment } from "@/lib/equipment";
 import {
   createProduct,
   updateProduct,
@@ -102,6 +103,25 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp }: P
     try {
       if (product) {
         await updateProduct(product.id, payload);
+        // ถ้าสินค้านี้ผูกกับอุปกรณ์ ให้ชื่อ ลิงก์ รูป เปลี่ยนตามกัน
+        try {
+          const eq = (await fetchEquipment()).find((x) => x.product_id === product.id);
+          if (eq) {
+            await updateEquipment(eq.id, {
+              name: payload.name,
+              category: eq.category,
+              price: eq.price,
+              purchase_channel: eq.purchase_channel,
+              purchase_date: eq.purchase_date,
+              note: eq.note,
+              product_url: payload.product_url,
+              image_url: payload.image_url,
+              product_id: eq.product_id,
+            });
+          }
+        } catch {
+          // ซิงก์ไม่สำเร็จก็ไม่เป็นไร ข้อมูลสินค้าบันทึกแล้ว
+        }
         onDone();
       } else {
         const id = await createProduct(payload);

@@ -1,27 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ImageDown, Upload } from "lucide-react";
 import { clearDraft, useDraft } from "@/lib/draft";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
+import Frame from "@/components/ui/Frame";
 import Input from "@/components/ui/Input";
 import OptionSelect from "@/components/ui/OptionSelect";
 import Textarea from "@/components/ui/Textarea";
-import Modal from "@/components/ui/Modal";
 import { useConfirm } from "@/components/ui/useConfirm";
-import {
-  createEquipment,
-  updateEquipment,
-  type EquipmentItem,
-} from "@/lib/equipment";
+import ProductThumb from "@/components/products/ProductThumb";
+import { createEquipment, updateEquipment, type EquipmentItem } from "@/lib/equipment";
+import { resizeImageToDataUrl } from "@/lib/image";
+import { fetchProductPreview } from "@/lib/productPreview";
+import { createProduct, fetchProducts, updateProduct } from "@/lib/products";
 
 type Props = {
   item?: EquipmentItem; // ถ้ามี = แก้ไข
   onDone: () => void;
   onCancel: () => void;
+  page?: boolean; // true = แสดงเต็มหน้า
 };
 
-export default function EquipmentForm({ item, onDone, onCancel: cancelProp }: Props) {
+export default function EquipmentForm({ item, onDone, onCancel: cancelProp, page }: Props) {
   const dk = item ? null : "equipment-new";
   const onCancel = () => {
     clearDraft(dk);
@@ -29,23 +31,51 @@ export default function EquipmentForm({ item, onDone, onCancel: cancelProp }: Pr
   };
   const { confirm, dialog } = useConfirm();
   const [name, setName] = useDraft(dk, "name", item?.name ?? "");
+  const [url, setUrl] = useDraft(dk, "url", item?.product_url ?? "");
+  const [image, setImage] = useDraft(dk, "image", item?.image_url ?? "");
   const [category, setCategory] = useDraft(dk, "category", item?.category ?? "");
   const [price, setPrice] = useDraft(dk, "price", item ? String(item.price) : "");
   const [channel, setChannel] = useDraft(dk, "channel", item?.purchase_channel ?? "");
-  const [date, setDate] = useDraft(dk, "date", 
-    item?.purchase_date ?? new Date().toLocaleDateString("en-CA")
-  );
+  const [date, setDate] = useDraft(dk, "date", item?.purchase_date ?? new Date().toLocaleDateString("en-CA"));
   const [note, setNote] = useDraft(dk, "note", item?.note ?? "");
+  const [asProduct, setAsProduct] = useDraft<boolean>(dk, "asProduct", Boolean(item?.product_id));
+  const [fetching, setFetching] = useState(false);
+  const [imageNote, setImageNote] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  async function pullFromLink() {
+    const link = url.trim();
+    if (!link) return setImageNote("วางลิงก์สินค้าในช่องก่อน");
+    setFetching(true);
+    setImageNote("");
+    const result = await fetchProductPreview(link);
+    setFetching(false);
+    if (result.image) {
+      setImage(result.image);
+      if (!name.trim() && result.title) setName(result.title);
+      setImageNote("ดึงภาพแล้ว");
+    } else {
+      setImageNote(result.error ?? "ดึงภาพไม่สำเร็จ");
+    }
+  }
+
+  async function pickFile(file: File) {
+    try {
+      setImage(await resizeImageToDataUrl(file));
+      setImageNote("ใช้รูปที่เลือกแล้ว");
+    } catch (err) {
+      setImageNote(err instanceof Error ? err.message : "เปิดรูปไม่สำเร็จ");
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const amount = Number(price);
     if (!name.trim()) return setError("กรุณาใส่ชื่ออุปกรณ์");
     if (!category) return setError("กรุณาเลือกหมวดหมู่");
-    if (!Number.isFinite(amount) || amount < 0)
-      return setError("ราคาต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป");
+    if (!Number.isFinite(amount) || amount < 0) return setError("ราคาต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป");
 
     if (item) {
       const ok = await confirm({
@@ -58,16 +88,57 @@ export default function EquipmentForm({ item, onDone, onCancel: cancelProp }: Pr
 
     setSaving(true);
     setError("");
-    const payload = {
-      name: name.trim(),
-      category,
-      price: amount,
-      purchase_channel: channel.trim() || null,
-      purchase_date: date,
-      note: note.trim() || null,
-    };
     try {
-      if (item) await updateEquipment(item.id, payload);
+      // ใช้เป็นสินค้ารีวิวด้วย -> สร้างสินค้าให้เอง (ต้นทุน 0 เพราะนับเป็นเงินลงทุนอุปกรณ์แล้ว ไม่นับซ้ำ)
+      let productId = item?.product_id ?? null;
+      if (asProduct && !productId) {
+        productId = await createProduct({
+          name: name.trim(),
+          brand: null,
+          platform: null,
+          price: 0,
+          commission_rate: 0,
+          sample_cost: 0,
+          product_url: url.trim() || null,
+          image_url: image || null,
+        });
+      }
+      if (!asProduct) productId = null;
+
+      const payload = {
+        name: name.trim(),
+        category,
+        price: amount,
+        purchase_channel: channel.trim() || null,
+        purchase_date: date,
+        note: note.trim() || null,
+        product_url: url.trim() || null,
+        image_url: image || null,
+        product_id: productId,
+      };
+      if (item) {
+        await updateEquipment(item.id, payload);
+        // อุปกรณ์ที่ผูกกับสินค้า: ให้ชื่อ ลิงก์ รูป ของสินค้าเปลี่ยนตามกัน
+        if (productId) {
+          try {
+            const prod = (await fetchProducts()).find((x) => x.id === productId);
+            if (prod) {
+              await updateProduct(prod.id, {
+                name: payload.name,
+                brand: prod.brand,
+                platform: prod.platform,
+                price: prod.price,
+                commission_rate: prod.commission_rate,
+                sample_cost: prod.sample_cost,
+                product_url: payload.product_url,
+                image_url: payload.image_url,
+              });
+            }
+          } catch {
+            // ซิงก์ไม่สำเร็จก็ไม่เป็นไร อุปกรณ์บันทึกแล้ว
+          }
+        }
+      }
       else await createEquipment(payload);
       clearDraft(dk);
       onDone();
@@ -80,7 +151,7 @@ export default function EquipmentForm({ item, onDone, onCancel: cancelProp }: Pr
 
   return (
     <>
-      <Modal title={item ? "แก้ไขอุปกรณ์" : "เพิ่มอุปกรณ์"} onClose={onCancel}>
+      <Frame page={page} title={item ? "แก้ไขอุปกรณ์" : "เพิ่มอุปกรณ์"} onClose={onCancel}>
         <form onSubmit={handleSubmit} className="space-y-5">
           <Field label="ชื่ออุปกรณ์">
             <Input
@@ -90,11 +161,64 @@ export default function EquipmentForm({ item, onDone, onCancel: cancelProp }: Pr
               disabled={saving}
             />
           </Field>
+
+          <Field label="ลิงก์สินค้า" hint="วางลิงก์แล้วระบบจะดึงรูปมาให้เอง (ไม่ใส่ก็ได้)">
+            <Input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              onBlur={() => {
+                if (!image && url.trim() && !fetching) pullFromLink();
+              }}
+              placeholder="https://..."
+              disabled={saving}
+            />
+          </Field>
+
+          <div className="flex items-center gap-4 rounded-3xl border border-white/70 bg-white/50 p-3">
+            <ProductThumb src={image} alt={name || "อุปกรณ์"} className="h-16 w-16 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-muted">
+                {fetching ? "กำลังดึงรูปจากลิงก์..." : imageNote || (image ? "มีรูปแล้ว" : "ยังไม่มีรูป")}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button type="button" variant="secondary" onClick={pullFromLink} disabled={fetching || saving}>
+                  <ImageDown className="h-4 w-4" strokeWidth={1.75} />
+                  ดึงรูป
+                </Button>
+                <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()} disabled={saving}>
+                  <Upload className="h-4 w-4" strokeWidth={1.75} />
+                  เลือกรูปเอง
+                </Button>
+                {image && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setImage("");
+                      setImageNote("");
+                    }}
+                  >
+                    ลบรูป
+                  </Button>
+                )}
+              </div>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const picked = e.target.files?.[0];
+                  e.target.value = "";
+                  if (picked) pickFile(picked);
+                }}
+              />
+            </div>
+          </div>
+
           <div className="grid gap-5 md:grid-cols-2">
-            <Field
-              label="หมวดหมู่"
-              hint="เช่น อุปกรณ์ถ่ายทำ อุปกรณ์ตัดต่อ กดเพิ่มหมวดใหม่ได้ในรายการ"
-            >
+            <Field label="หมวดหมู่" hint="กดเพิ่มหมวดใหม่ได้ในรายการ">
               <OptionSelect
                 kind="equipment_category"
                 value={category}
@@ -104,7 +228,7 @@ export default function EquipmentForm({ item, onDone, onCancel: cancelProp }: Pr
                 disabled={saving}
               />
             </Field>
-            <Field label="ราคา (บาท)">
+            <Field label="ราคาที่ซื้อ (บาท)">
               <Input
                 type="number"
                 inputMode="decimal"
@@ -116,43 +240,65 @@ export default function EquipmentForm({ item, onDone, onCancel: cancelProp }: Pr
                 disabled={saving}
               />
             </Field>
-            <Field label="ช่องทางที่ซื้อ">
-              <OptionSelect
-                kind="purchase_channel"
-                value={channel}
-                onChange={setChannel}
-                placeholder="เลือกช่องทางที่ซื้อ"
-                addLabel="เพิ่มช่องทางใหม่"
-                disabled={saving}
-              />
-            </Field>
-            <Field label="วันที่ซื้อ">
-              <Input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                disabled={saving}
-              />
-            </Field>
           </div>
-          <Field label="หมายเหตุ (ไม่ใส่ก็ได้)">
-            <Textarea
-              rows={2}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              disabled={saving}
-            />
-          </Field>
+
+          {/* ใช้เป็นสินค้ารีวิวด้วย */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={asProduct}
+            onClick={() => setAsProduct(!asProduct)}
+            disabled={saving}
+            className="flex w-full items-center gap-3 rounded-3xl border border-white/70 bg-white/50 px-4 py-3 text-left"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium">ใช้เป็นสินค้ารีวิวด้วย</span>
+              <span className="block text-xs text-muted">
+                {item?.product_id
+                  ? "ผูกกับสินค้ารีวิวแล้ว ชื่อ ลิงก์ และรูปจะเปลี่ยนตามกัน (ปิดเพื่อยกเลิกการผูก)"
+                  : "ระบบสร้างสินค้าให้และผูกกันเอง แก้ชื่อ ลิงก์ รูปที่ไหนก็เปลี่ยนตามกัน ราคาไม่ถูกนับซ้ำ"}
+              </span>
+            </span>
+            <span
+              className={`relative h-7 w-12 shrink-0 rounded-full transition ${asProduct ? "bg-accent" : "bg-zinc-300"}`}
+            >
+              <span
+                className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${asProduct ? "left-[22px]" : "left-0.5"}`}
+              />
+            </span>
+          </button>
+
+          <details className="rounded-3xl border border-white/70 bg-white/40 p-4">
+            <summary className="cursor-pointer list-none text-sm font-medium">
+              ตัวเลือกเพิ่มเติม
+              <span className="ml-2 font-normal text-muted">ช่องทางที่ซื้อ วันที่ซื้อ หมายเหตุ</span>
+            </summary>
+            <div className="mt-4 space-y-5">
+              <div className="grid gap-5 md:grid-cols-2">
+                <Field label="ช่องทางที่ซื้อ">
+                  <OptionSelect
+                    kind="purchase_channel"
+                    value={channel}
+                    onChange={setChannel}
+                    placeholder="เลือกช่องทางที่ซื้อ"
+                    addLabel="เพิ่มช่องทางใหม่"
+                    disabled={saving}
+                  />
+                </Field>
+                <Field label="วันที่ซื้อ">
+                  <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={saving} />
+                </Field>
+              </div>
+              <Field label="หมายเหตุ">
+                <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} disabled={saving} />
+              </Field>
+            </div>
+          </details>
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 
           <div className="flex justify-end gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onCancel}
-              disabled={saving}
-            >
+            <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
               ยกเลิก
             </Button>
             <Button type="submit" disabled={saving}>
@@ -160,7 +306,7 @@ export default function EquipmentForm({ item, onDone, onCancel: cancelProp }: Pr
             </Button>
           </div>
         </form>
-      </Modal>
+      </Frame>
       {dialog}
     </>
   );

@@ -72,6 +72,17 @@ export default function ClipForm({ clip, onDone, onCancel: cancelProp }: Props) 
     fetchFootages().then(setFootages).catch(() => setFootages([]));
   }, []);
   const usage = useMemo(() => shotUsage(allClips, clip?.id), [allClips, clip?.id]);
+
+  // เปิดจากหน้าสินค้า (/posts/new?product=ID) -> เลือกสินค้านั้นให้เลย
+  useEffect(() => {
+    if (clip) return;
+    try {
+      const p = new URLSearchParams(window.location.search).get("product");
+      if (p) setProductId(p);
+    } catch {
+      // อ่านลิงก์ไม่ได้ก็ข้าม
+    }
+  }, [clip, setProductId]);
   const [editDate, setEditDate] = useDraft(dk, "editDate", clip?.edit_date ?? todayLocal());
   const [publishAt, setPublishAt] = useDraft(dk, "publishAt", 
     toDateTimeLocal(clip?.publish_at ?? null)
