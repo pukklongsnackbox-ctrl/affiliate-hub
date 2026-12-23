@@ -6,6 +6,7 @@ import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
+import ProductPicker from "@/components/products/ProductPicker";
 import Textarea from "@/components/ui/Textarea";
 import { useConfirm } from "@/components/ui/useConfirm";
 import FilePicker from "@/components/posts/FilePicker";
@@ -83,7 +84,8 @@ export default function ClipForm({ clip, onDone, onCancel: cancelProp }: Props) 
       // อ่านลิงก์ไม่ได้ก็ข้าม
     }
   }, [clip, setProductId]);
-  const [editDate, setEditDate] = useDraft(dk, "editDate", clip?.edit_date ?? todayLocal());
+  // ไม่ถามวันที่ตัดคลิปแล้ว: ใช้วันที่สร้างเป็นรหัส/ชื่อไฟล์อัตโนมัติ (คลิปเดิมใช้ค่าเดิม)
+  const editDate = clip?.edit_date ?? todayLocal();
   const [publishAt, setPublishAt] = useDraft(dk, "publishAt", 
     toDateTimeLocal(clip?.publish_at ?? null)
   );
@@ -243,14 +245,7 @@ export default function ClipForm({ clip, onDone, onCancel: cancelProp }: Props) 
         <h2 className="mb-4 text-base font-semibold">{editing ? "ข้อมูลหลัก" : "2. สินค้าและแคปชั่น"}</h2>
         <div className="space-y-4">
           <Field label="สินค้าที่รีวิว (ไม่ใส่ก็ได้)">
-            <Select value={productId} onChange={(e) => setProductId(e.target.value)} disabled={saving}>
-              <option value="">ไม่ระบุสินค้า</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
+            <ProductPicker products={products} value={productId} onChange={setProductId} disabled={saving} />
           </Field>
           <Field label="แคปชั่น + แฮชแท็ก" hint="พิมพ์รวมกันได้เลย แล้วกดคัดลอกครั้งเดียวไปวางตอนโพสต์">
             {captionTemplates.length > 0 && (
@@ -316,9 +311,6 @@ export default function ClipForm({ clip, onDone, onCancel: cancelProp }: Props) 
                   </option>
                 ))}
               </Select>
-            </Field>
-            <Field label="วันที่ตัดคลิป" hint="ใช้ตั้งชื่ออัตโนมัติ เช่น 1612-2026_01">
-              <Input type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} disabled={saving} />
             </Field>
             <Field label="คำบรรยายสั้นๆ">
               <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="เช่น รีวิวหูฟังบลูทูธ" disabled={saving} />

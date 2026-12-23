@@ -103,7 +103,13 @@ export async function uploadClipFile(
 
   const { uploadUrl } = await callApi<{ uploadUrl: string }>(
     "/api/drive/session",
-    { kind, fileName, mimeType, size: file.size }
+    {
+      kind,
+      fileName,
+      mimeType,
+      size: file.size,
+      year: (clip.edit_date ?? clip.created_at).slice(0, 4), // โฟลเดอร์ตามปี
+    }
   );
 
   const fileId = await putFile(uploadUrl, file, onProgress);

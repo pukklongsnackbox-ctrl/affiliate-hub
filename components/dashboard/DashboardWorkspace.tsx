@@ -150,7 +150,7 @@ export default function DashboardWorkspace() {
         notices.push({
           id: `t-${t.id}`,
           tone: "amber",
-          text: `วันนี้: ${t.title}`,
+          text: `วันนี้${t.start_time ? ` ${t.start_time}` : ""}: ${t.title}`,
           sub: end !== t.start_date ? `ถึง ${formatDate(end)}` : undefined,
           href: `/studio?day=${today}`,
         });

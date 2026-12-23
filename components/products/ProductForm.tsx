@@ -2,19 +2,21 @@
 
 import { useRef, useState } from "react";
 import { clearDraft, useDraft } from "@/lib/draft";
-import { ImageDown, Upload } from "lucide-react";
+import { ImageDown, Upload, Wrench } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
 import Input from "@/components/ui/Input";
 import OptionSelect from "@/components/ui/OptionSelect";
-import Modal from "@/components/ui/Modal";
+import Frame from "@/components/ui/Frame";
+import PullPicker from "@/components/products/PullPicker";
 import Select from "@/components/ui/Select";
 import { useConfirm } from "@/components/ui/useConfirm";
 import { PLATFORMS } from "@/config/settings";
 import ProductThumb from "@/components/products/ProductThumb";
 import { resizeImageToDataUrl } from "@/lib/image";
 import { fetchProductPreview } from "@/lib/productPreview";
-import { fetchEquipment, updateEquipment } from "@/lib/equipment";
+import { fetchEquipment, formatBaht, updateEquipment, type EquipmentItem } from "@/lib/equipment";
+import { savePhotoToDrive } from "@/lib/productImage";
 import {
   createProduct,
   updateProduct,
@@ -25,9 +27,10 @@ type Props = {
   product?: Product;
   onDone: (createdId?: string) => void;
   onCancel: () => void;
+  page?: boolean; // true = แสดงเต็มหน้า
 };
 
-export default function ProductForm({ product, onDone, onCancel: cancelProp }: Props) {
+export default function ProductForm({ product, onDone, onCancel: cancelProp, page }: Props) {
   const dk = product ? null : "product-new"; // เก็บฉบับร่างเฉพาะตอนเพิ่มใหม่
   const onCancel = () => {
     clearDraft(dk);
@@ -47,6 +50,28 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp }: P
   const fileRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [pickList, setPickList] = useState<EquipmentItem[] | null>(null); // รายการอุปกรณ์ให้เลือกดึง
+  const [pulled, setPulled] = useState<EquipmentItem | null>(null);
+
+  async function openEquipPicker() {
+    try {
+      const all = await fetchEquipment();
+      setPickList(all.filter((x) => !x.product_id));
+    } catch {
+      setError("โหลดรายการอุปกรณ์ไม่สำเร็จ");
+    }
+  }
+
+  function pullEquip(id: string) {
+    const eq = pickList?.find((x) => x.id === id);
+    if (!eq) return;
+    setName(eq.name);
+    setUrl(eq.product_url ?? "");
+    setImage(eq.image_url ?? "");
+    setSampleCost("0"); // ราคานับเป็นเงินลงทุนอุปกรณ์แล้ว กันนับซ้ำ
+    setPulled(eq);
+    setPickList(null);
+  }
 
   async function pullFromLink() {
     const link = url.trim();
@@ -122,9 +147,29 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp }: P
         } catch {
           // ซิงก์ไม่สำเร็จก็ไม่เป็นไร ข้อมูลสินค้าบันทึกแล้ว
         }
+        if (payload.image_url && payload.image_url !== product.image_url) savePhotoToDrive(payload.name, payload.image_url);
         onDone();
       } else {
         const id = await createProduct(payload);
+        // ดึงมาจากอุปกรณ์ -> ผูกกับอุปกรณ์ชิ้นนั้นให้เลย
+        if (pulled) {
+          try {
+            await updateEquipment(pulled.id, {
+              name: pulled.name,
+              category: pulled.category,
+              price: pulled.price,
+              purchase_channel: pulled.purchase_channel,
+              purchase_date: pulled.purchase_date,
+              note: pulled.note,
+              product_url: pulled.product_url,
+              image_url: pulled.image_url,
+              product_id: id,
+            });
+          } catch {
+            // ผูกไม่สำเร็จก็ไม่เป็นไร สินค้าบันทึกแล้ว
+          }
+        }
+        if (payload.image_url) savePhotoToDrive(payload.name, payload.image_url);
         clearDraft(dk);
         onDone(id);
       }
@@ -137,8 +182,22 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp }: P
 
   return (
     <>
-      <Modal title={product ? "แก้ไขสินค้า" : "เพิ่มสินค้ารีวิว"} onClose={onCancel}>
+      <Frame page={page} title={product ? "แก้ไขสินค้า" : "เพิ่มสินค้ารีวิว"} onClose={onCancel}>
         <form onSubmit={handleSubmit} className="space-y-5">
+          {!product && (
+            <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-white/70 bg-white/50 p-3">
+              <Button type="button" variant="secondary" onClick={openEquipPicker} disabled={saving}>
+                <Wrench className="h-4 w-4" strokeWidth={1.75} />
+                ดึงจากอุปกรณ์
+              </Button>
+              <p className="min-w-0 flex-1 text-xs text-muted">
+                {pulled
+                  ? `ดึงจาก ${pulled.name} (${formatBaht(pulled.price)}) แล้ว ผูกกันให้อัตโนมัติ ราคานับเป็นเงินลงทุนอุปกรณ์ ไม่นับซ้ำ`
+                  : "สินค้าที่เป็นอุปกรณ์ด้วย เลือกจากรายการอุปกรณ์ได้เลย ไม่ต้องกรอกใหม่"}
+              </p>
+            </div>
+          )}
+
           <Field label="ชื่อสินค้า">
             <Input
               value={name}
@@ -257,7 +316,17 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp }: P
             </Button>
           </div>
         </form>
-      </Modal>
+      </Frame>
+      {pickList && (
+        <PullPicker
+          title="เลือกอุปกรณ์"
+          description="แสดงเฉพาะอุปกรณ์ที่ยังไม่ผูกกับสินค้า"
+          items={pickList.map((x) => ({ id: x.id, name: x.name, image: x.image_url, sub: `${x.category} · ${formatBaht(x.price)}` }))}
+          emptyText="ไม่มีอุปกรณ์ที่ยังไม่ผูกกับสินค้า"
+          onPick={pullEquip}
+          onClose={() => setPickList(null)}
+        />
+      )}
       {dialog}
     </>
   );

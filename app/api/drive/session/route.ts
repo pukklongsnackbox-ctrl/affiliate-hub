@@ -15,6 +15,7 @@ type Body = {
   size?: number;
   productName?: string; // ใช้กับ kind = footage
   shootDate?: string; // 2026-12-19
+  year?: string; // ปี ค.ศ. ของคลิป เช่น 2026 (ใช้แยกโฟลเดอร์ตามปี)
 };
 
 export async function POST(request: Request) {
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
   }
 
-  const { kind, fileName, mimeType, size, productName, shootDate } = body;
+  const { kind, fileName, mimeType, size, productName, shootDate, year } = body;
   if (
     (kind !== "video" && kind !== "cover" && kind !== "footage") ||
     !fileName ||
@@ -61,10 +62,14 @@ export async function POST(request: Request) {
       kind === "footage"
         ? await ensureDrivePath(token, [
             DRIVE_FOOTAGE_FOLDER,
+            (shootDate as string).slice(0, 4), // แยกตามปีก่อน หาง่าย
             safeName(productName ?? "", "ไม่ระบุสินค้า"),
             formatDatePart(shootDate as string),
           ])
-        : await ensureDrivePath(token, [DRIVE_FOLDERS[kind]]);
+        : await ensureDrivePath(token, [
+            DRIVE_FOLDERS[kind],
+            year && /^\d{4}$/.test(year) ? year : String(new Date().getFullYear()),
+          ]);
     const origin = request.headers.get("origin") ?? new URL(request.url).origin;
 
     // ใส่ Origin เพื่อให้เบราว์เซอร์ของเราอัปโหลดตรงไปที่ลิงก์นี้ได้ (CORS)

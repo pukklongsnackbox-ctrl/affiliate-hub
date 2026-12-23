@@ -7,15 +7,13 @@ import { hasDraft } from "@/lib/draft";
 import { Camera, ChevronRight, Film, Plus, ShoppingBag } from "lucide-react";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
-import { useConfirm } from "@/components/ui/useConfirm";
-import ProductForm from "@/components/products/ProductForm";
 import ProductThumb from "@/components/products/ProductThumb";
 import { fetchAds, type Ad } from "@/lib/ads";
 import { fetchClips, type Clip } from "@/lib/clips";
 import { fetchFootages, type Footage } from "@/lib/footage";
 import { fetchEquipment, formatBaht, type EquipmentItem } from "@/lib/equipment";
 import { productStat, type ProductStat } from "@/lib/profit";
-import { fetchProducts, trashProduct, type Product } from "@/lib/products";
+import { fetchProducts, type Product } from "@/lib/products";
 import { fetchSales, type Sale } from "@/lib/sales";
 
 type Row = { product: Product; stat: ProductStat };
@@ -37,7 +35,6 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "go
 
 export default function ProductsWorkspace() {
   const router = useRouter();
-  const { confirm, dialog } = useConfirm();
   const [products, setProducts] = useState<Product[]>([]);
   const [clips, setClips] = useState<Clip[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
@@ -46,13 +43,11 @@ export default function ProductsWorkspace() {
   const [equipment, setEquipment] = useState<EquipmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [formOpen, setFormOpen] = useState(false);
   const [notice, setNotice] = useState("");
-  const [editing, setEditing] = useState<Product | undefined>();
 
   useEffect(() => {
     // มีข้อมูลที่กรอกค้างไว้ -> เปิดฟอร์มเดิมกลับมา
-    if (hasDraft("product-new")) setFormOpen(true);
+    if (hasDraft("product-new")) router.push("/products/new");
     // กลับมาจากหน้าเพิ่มคลิป/ฟุตเทจ: แสดงข้อความแจ้ง และเปิดสินค้านั้นต่อ
     try {
       const saved = sessionStorage.getItem("clip-notice");
@@ -114,32 +109,6 @@ export default function ProductsWorkspace() {
   }, [rows, products]);
 
 
-  function openNew() {
-    setEditing(undefined);
-    setFormOpen(true);
-  }
-
-  function openEdit(product: Product) {
-    setEditing(product);
-    setFormOpen(true);
-  }
-
-  async function handleTrash(product: Product) {
-    const ok = await confirm({
-      title: "ย้ายสินค้าไปถังขยะ?",
-      message: `${product.name} จะถูกซ่อนจากรายการ คลิปและยอดขายที่เคยผูกไว้ยังอยู่เหมือนเดิม`,
-      confirmLabel: "ย้ายไปถังขยะ",
-      tone: "danger",
-    });
-    if (!ok) return;
-    try {
-      await trashProduct(product.id);
-      load();
-    } catch {
-      setError("ย้ายไปถังขยะไม่สำเร็จ ลองใหม่อีกครั้ง");
-    }
-  }
-
   if (loading) return <p className="text-sm text-muted">กำลังโหลด...</p>;
 
   const good = totals.profit >= 0;
@@ -157,7 +126,7 @@ export default function ProductsWorkspace() {
           title="ยังไม่มีสินค้ารีวิว"
           description="บันทึกสินค้าที่รีวิว วางลิงก์แล้วระบบดึงภาพให้ แล้วเพิ่มฟุตเทจและคลิปได้จากสินค้านั้นเลย"
           action={
-            <Button onClick={openNew}>
+            <Button href="/products/new">
               <Plus className="h-4 w-4" strokeWidth={2} />
               เพิ่มสินค้าชิ้นแรก
             </Button>
@@ -190,7 +159,7 @@ export default function ProductsWorkspace() {
 
           <div className="flex items-center justify-between gap-3 pt-1">
             <h2 className="text-base font-semibold">รายการสินค้า</h2>
-            <Button onClick={openNew}>
+            <Button href="/products/new">
               <Plus className="h-4 w-4" strokeWidth={2} />
               เพิ่มสินค้า
             </Button>
@@ -230,18 +199,6 @@ export default function ProductsWorkspace() {
         </>
       )}
 
-      {formOpen && (
-        <ProductForm
-          key={editing?.id ?? "new"}
-          product={editing}
-          onCancel={() => setFormOpen(false)}
-          onDone={() => {
-            setFormOpen(false);
-            load();
-          }}
-        />
-      )}
-      {dialog}
     </div>
   );
 }

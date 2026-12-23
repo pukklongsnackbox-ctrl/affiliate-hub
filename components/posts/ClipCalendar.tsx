@@ -5,7 +5,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import SectionCard from "@/components/ui/SectionCard";
 import DayModal from "@/components/posts/DayModal";
 import type { Clip } from "@/lib/clips";
-import { todoCoversDay, type Todo } from "@/lib/todos";
+import { specialDaysOn } from "@/lib/specialDays";
+import { todoColor, todoCoversDay, type Todo } from "@/lib/todos";
 import { monthLabel } from "@/lib/clipStats";
 
 type Props = {
@@ -125,6 +126,9 @@ export default function ClipCalendar({ clips, todos = [], onOpen, onTodosChanged
             const k = keyOf(year, month, d);
             const list = byDay.get(k) ?? [];
             const dayTodos = todos.filter((t) => todoCoversDay(t, k));
+            const specials = specialDaysOn(k);
+            const holiday = specials.find((s) => s.kind === "holiday");
+            const sale = specials.find((s) => s.kind === "sale");
             const isSel = k === selected;
             return (
               <button
@@ -139,18 +143,32 @@ export default function ClipCalendar({ clips, todos = [], onOpen, onTodosChanged
               >
                 <span
                   className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${
-                    k === todayKey ? "bg-accent font-semibold text-white" : ""
+                    k === todayKey
+                      ? "bg-accent font-semibold text-white"
+                      : holiday
+                        ? "font-semibold text-red-500"
+                        : sale
+                          ? "font-semibold text-orange-500"
+                          : ""
                   }`}
                 >
                   {d}
                 </span>
+                {(holiday || sale) && (
+                  <span
+                    className={`hidden w-full truncate text-[9px] leading-tight md:block ${holiday ? "text-red-500" : "text-orange-500"}`}
+                  >
+                    {(holiday ?? sale)?.name}
+                  </span>
+                )}
                 {(list.length > 0 || dayTodos.length > 0) && (
                   <span className="flex flex-wrap justify-center gap-0.5">
-                    {dayTodos.length > 0 && (
+                    {dayTodos.slice(0, 3).map((t) => (
                       <span
-                        className={`h-1.5 w-3 rounded-full ${dayTodos.every((t) => t.done) ? "bg-emerald-300" : "bg-pink-400"}`}
+                        key={t.id}
+                        className={`h-1.5 w-3 rounded-full ${todoColor(t.color, t.category).bar} ${t.done ? "opacity-30" : ""}`}
                       />
-                    )}
+                    ))}
                     {list.slice(0, 4).map((c) => (
                       <span key={c.id} className={`h-1.5 w-1.5 rounded-full ${DOT[c.status] ?? "bg-zinc-400"}`} />
                     ))}
@@ -164,9 +182,11 @@ export default function ClipCalendar({ clips, todos = [], onOpen, onTodosChanged
 
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-3 rounded-full bg-pink-400" />
-            To do
+            <span className="h-1.5 w-3 rounded-full bg-rose-400" />
+            To do (สีตามหมวด)
           </span>
+          <span className="font-semibold text-red-500">วันที่สีแดง = วันสำคัญ/วันหยุด</span>
+          <span className="font-semibold text-orange-500">สีส้ม = วันขายใหญ่</span>
           {Object.entries(DOT).map(([status, cls]) => (
             <span key={status} className="inline-flex items-center gap-1.5">
               <span className={`h-2 w-2 rounded-full ${cls}`} />
@@ -185,6 +205,7 @@ export default function ClipCalendar({ clips, todos = [], onOpen, onTodosChanged
         <DayModal
           dayKey={selected}
           todos={todos.filter((t) => todoCoversDay(t, selected))}
+          allTodos={todos}
           onTodosChanged={onTodosChanged}
           dateLabel={new Date(`${selected}T00:00:00`).toLocaleDateString("th-TH", {
             weekday: "long",
