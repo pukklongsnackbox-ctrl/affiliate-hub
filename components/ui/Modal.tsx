@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 type Props = {
@@ -20,6 +21,10 @@ export default function Modal({
   children,
   wide,
 }: Props) {
+  // วาดป๊อปอัปไว้ที่ชั้นนอกสุดของหน้า (body) กันถูกขังอยู่ในการ์ดกระจกจนกดปิดไม่ได้
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
@@ -33,7 +38,9 @@ export default function Modal({
     };
   }, [onClose]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/25 backdrop-blur-sm md:items-center md:p-6">
       <div
         role="dialog"
@@ -61,6 +68,7 @@ export default function Modal({
         </div>
         <div className="overflow-y-auto px-5 py-5 md:px-7 md:py-6">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

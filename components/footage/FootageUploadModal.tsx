@@ -41,7 +41,6 @@ export default function FootageUploadModal({
   const [productId, setProductId] = useState(presetProductId ?? products[0]?.id ?? "");
   const [creating, setCreating] = useState(products.length === 0);
   const [date, setDate] = useState(today());
-  const [link, setLink] = useState("");
   const [note, setNote] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [status, setStatus] = useState<string>(FOOTAGE_STATUSES[0]);
@@ -91,7 +90,7 @@ export default function FootageUploadModal({
       tags,
       status,
       note: note.trim() || null,
-      linkUrl: link.trim() || product.product_url || null,
+      linkUrl: product.product_url || null,
     };
     enqueueUploads(
       files.map((file) => ({
@@ -136,12 +135,6 @@ export default function FootageUploadModal({
           </Field>
           <Field label="วันที่ถ่าย" hint="ใช้เป็นชื่อโฟลเดอร์ย่อย">
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </Field>
-          <Field
-            label="ลิงก์ข้อมูลอื่นๆ"
-            hint={product?.product_url ? "เว้นว่างไว้ = ใช้ลิงก์สินค้าที่บันทึกไว้" : "เช่น ลิงก์รีวิว ลิงก์อ้างอิง"}
-          >
-            <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://..." />
           </Field>
           <Field label="สถานะ">
             <Select value={status} onChange={(e) => setStatus(e.target.value)}>

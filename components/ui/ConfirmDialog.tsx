@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Info, TriangleAlert } from "lucide-react";
 
 export type ConfirmOptions = {
@@ -26,6 +27,9 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
 }: Props) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   // กด Esc = ยกเลิก (และไม่ให้ไปปิดหน้ารายละเอียดที่อยู่ด้านหลัง)
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -40,7 +44,9 @@ export default function ConfirmDialog({
 
   const danger = tone === "danger";
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/25 p-5 backdrop-blur-sm"
       onClick={onCancel}
@@ -93,6 +99,7 @@ export default function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

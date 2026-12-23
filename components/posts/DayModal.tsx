@@ -6,6 +6,7 @@ import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import CoverImage from "@/components/posts/CoverImage";
 import StatusBadge from "@/components/posts/StatusBadge";
+import { useConfirm } from "@/components/ui/useConfirm";
 import type { Clip } from "@/lib/clips";
 import { formatDate } from "@/lib/format";
 import { specialDaysOn } from "@/lib/specialDays";
@@ -57,6 +58,7 @@ function TimeLabel({ time }: { time: string }) {
 
 // หน้าเต็มจอของวันที่เลือก: ดูตารางวันนี้ (To do + คลิป) กดปุ่มเพิ่มแล้วค่อยเปิดหน้าเพิ่ม/แก้ไข
 export default function DayModal({ dayKey, dateLabel, clips, todos, allTodos, onClose, onOpenClip, onTodosChanged }: Props) {
+  const { confirm, dialog } = useConfirm();
   const [mode, setMode] = useState<"list" | "form">("list");
   const [editing, setEditing] = useState<Todo | null>(null);
 
@@ -154,6 +156,14 @@ export default function DayModal({ dayKey, dateLabel, clips, todos, allTodos, on
     if (!title.trim()) return setError("กรุณาใส่สิ่งที่ต้องทำ");
     const startDate = editing ? editing.start_date : dayKey;
     if (untilOn && until < startDate) return setError("วันที่สิ้นสุดต้องไม่ก่อนวันเริ่ม");
+    if (editing) {
+      const ok = await confirm({
+        title: "บันทึกการแก้ไข?",
+        message: `To do "${editing.title}" จะถูกเปลี่ยนตามที่คุณแก้ไข`,
+        confirmLabel: "บันทึก",
+      });
+      if (!ok) return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -188,6 +198,13 @@ export default function DayModal({ dayKey, dateLabel, clips, todos, allTodos, on
   }
 
   async function remove(t: Todo) {
+    const ok = await confirm({
+      title: "ลบ To do นี้?",
+      message: `"${t.title}" จะถูกลบออกจากปฏิทิน`,
+      confirmLabel: "ลบ",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await trashTodo(t.id);
       onTodosChanged();
@@ -204,6 +221,7 @@ export default function DayModal({ dayKey, dateLabel, clips, todos, allTodos, on
   if (mode === "form") {
     return (
       <div role="dialog" aria-modal="true" aria-label={editing ? "แก้ไข To do" : "เพิ่ม To do"} className={shell}>
+        {dialog}
         <div className={headBar}>
           <button
             type="button"
@@ -338,6 +356,7 @@ export default function DayModal({ dayKey, dateLabel, clips, todos, allTodos, on
   // ---------- หน้าตารางของวัน ----------
   return (
     <div role="dialog" aria-modal="true" aria-label={dateLabel} className={shell}>
+      {dialog}
       <div className={headBar}>
         <div className="min-w-0">
           <h2 className="truncate text-lg font-semibold tracking-tight">{dateLabel}</h2>

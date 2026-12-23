@@ -71,3 +71,12 @@ export function useDraft<T>(
 
   return [value, setValue];
 }
+
+// ล้างฉบับร่างเมื่อออกจากหน้าฟอร์มด้วยตัวเอง (กดกลับ/ยกเลิก/บันทึก) กดเพิ่มใหม่ครั้งหน้าจึงเริ่มจากฟอร์มว่าง
+// ถ้าหน้าเว็บถูกโหลดใหม่เองตอนสลับแอป ฟอร์มไม่ได้ถูกปิด ฉบับร่างจึงยังอยู่
+export function useDiscardDraftOnLeave(key: string | null): void {
+  useEffect(() => {
+    if (!key) return;
+    return () => clearDraft(key);
+  }, [key]);
+}

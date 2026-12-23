@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ImageDown, ShoppingBag, Upload } from "lucide-react";
-import { clearDraft, useDraft } from "@/lib/draft";
+import { clearDraft, useDiscardDraftOnLeave, useDraft } from "@/lib/draft";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
 import Frame from "@/components/ui/Frame";
@@ -37,6 +37,7 @@ export default function EquipmentForm({ item, onDone, onCancel: cancelProp, page
     clearDraft(dk);
     cancelProp();
   };
+  useDiscardDraftOnLeave(dk);
   const { confirm, dialog } = useConfirm();
   const [name, setName] = useDraft(dk, "name", item?.name ?? "");
   const [url, setUrl] = useDraft(dk, "url", item?.product_url ?? "");

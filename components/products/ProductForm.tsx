@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { clearDraft, useDraft } from "@/lib/draft";
+import { useEffect, useRef, useState } from "react";
+import { clearDraft, useDiscardDraftOnLeave, useDraft } from "@/lib/draft";
 import { ImageDown, Upload, Wrench } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
@@ -15,7 +15,7 @@ import { PLATFORMS } from "@/config/settings";
 import ProductThumb from "@/components/products/ProductThumb";
 import { resizeImageToDataUrl } from "@/lib/image";
 import { fetchProductPreview } from "@/lib/productPreview";
-import { fetchEquipment, formatBaht, updateEquipment, type EquipmentItem } from "@/lib/equipment";
+import { createEquipment, fetchEquipment, formatBaht, updateEquipment, type EquipmentItem } from "@/lib/equipment";
 import { savePhotoToDrive } from "@/lib/productImage";
 import {
   createProduct,
@@ -36,6 +36,7 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp, pag
     clearDraft(dk);
     cancelProp();
   };
+  useDiscardDraftOnLeave(dk);
   const { confirm, dialog } = useConfirm();
   const [name, setName] = useDraft(dk, "name", product?.name ?? "");
   const [brand, setBrand] = useDraft(dk, "brand", product?.brand ?? "");
@@ -52,6 +53,28 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp, pag
   const [error, setError] = useState("");
   const [pickList, setPickList] = useState<EquipmentItem[] | null>(null); // รายการอุปกรณ์ให้เลือกดึง
   const [pulled, setPulled] = useState<EquipmentItem | null>(null);
+  // ใช้เป็นอุปกรณ์ด้วย: สร้างอุปกรณ์ให้และผูกกันอัตโนมัติ
+  const [asEquip, setAsEquip] = useDraft<boolean>(dk, "asEquip", false);
+  const [equipCat, setEquipCat] = useDraft(dk, "equipCat", "");
+  const [linkedEq, setLinkedEq] = useState<EquipmentItem | null>(null); // อุปกรณ์ที่ผูกอยู่แล้ว (ตอนแก้ไข)
+
+  useEffect(() => {
+    if (!product) return;
+    let alive = true;
+    fetchEquipment()
+      .then((all) => {
+        const eq = all.find((x) => x.product_id === product.id) ?? null;
+        if (alive && eq) {
+          setLinkedEq(eq);
+          setAsEquip(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id]);
 
   async function openEquipPicker() {
     try {
@@ -102,6 +125,8 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp, pag
     e.preventDefault();
     if (!name.trim()) return setError("กรุณาใส่ชื่อสินค้า");
     if (Number(sampleCost) < 0) return setError("ต้นทุนต้องไม่ติดลบ");
+    const makeEquip = asEquip && !pulled && !linkedEq; // ต้องสร้างอุปกรณ์ใหม่ให้
+    if (makeEquip && !equipCat) return setError("เลือกหมวดหมู่ของอุปกรณ์ก่อน");
 
     if (product) {
       const ok = await confirm({
@@ -121,7 +146,8 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp, pag
       // ราคาและ % ค่าคอมไม่ต้องกรอกแล้ว (ค่าคอมจริงมาจากไฟล์ยอดขาย) เก็บค่าเดิมไว้ถ้ามี
       price: product?.price ?? 0,
       commission_rate: product?.commission_rate ?? 0,
-      sample_cost: Number(sampleCost) || 0,
+      // เป็นอุปกรณ์ด้วย: ราคานี้นับเป็นเงินลงทุนอุปกรณ์แล้ว ต้นทุนสินค้าจึงเป็น 0 (กันนับซ้ำ)
+      sample_cost: makeEquip ? 0 : asEquip && linkedEq ? product?.sample_cost ?? 0 : Number(sampleCost) || 0,
       product_url: url.trim() || null,
       image_url: image || null,
     };
@@ -141,7 +167,20 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp, pag
               note: eq.note,
               product_url: payload.product_url,
               image_url: payload.image_url,
-              product_id: eq.product_id,
+              // ปิดสวิตช์ "ใช้เป็นอุปกรณ์ด้วย" = เลิกผูก (อุปกรณ์ยังอยู่ตามเดิม)
+              product_id: asEquip ? eq.product_id : null,
+            });
+          } else if (makeEquip) {
+            await createEquipment({
+              name: payload.name,
+              category: equipCat,
+              price: Number(sampleCost) || 0,
+              purchase_channel: null,
+              purchase_date: new Date().toLocaleDateString("en-CA"),
+              note: null,
+              product_url: payload.product_url,
+              image_url: payload.image_url,
+              product_id: product.id,
             });
           }
         } catch {
@@ -167,6 +206,23 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp, pag
             });
           } catch {
             // ผูกไม่สำเร็จก็ไม่เป็นไร สินค้าบันทึกแล้ว
+          }
+        }
+        if (makeEquip) {
+          try {
+            await createEquipment({
+              name: payload.name,
+              category: equipCat,
+              price: Number(sampleCost) || 0,
+              purchase_channel: null,
+              purchase_date: new Date().toLocaleDateString("en-CA"),
+              note: null,
+              product_url: payload.product_url,
+              image_url: payload.image_url,
+              product_id: id,
+            });
+          } catch {
+            // สร้างอุปกรณ์ไม่สำเร็จ สินค้าบันทึกแล้ว เพิ่มอุปกรณ์เองทีหลังได้
           }
         }
         if (payload.image_url) savePhotoToDrive(payload.name, payload.image_url);
@@ -256,8 +312,12 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp, pag
           </div>
 
           <Field
-            label="ซื้อสินค้ามารีวิวราคากี่บาท"
-            hint="ถ้าได้สินค้ามาฟรีใส่ 0 หรือเว้นว่าง ระบบนำไปหักในกำไร/ขาดทุน ส่วนค่าคอมและยอดขายมาจากไฟล์ยอดขายเอง"
+            label={asEquip && !pulled && !linkedEq ? "ราคาที่ซื้อ (บาท)" : "ซื้อสินค้ามารีวิวราคากี่บาท"}
+            hint={
+              asEquip && !pulled && !linkedEq
+                ? "นับเป็นเงินลงทุนอุปกรณ์ ไม่นับซ้ำเป็นต้นทุนสินค้า"
+                : "ถ้าได้สินค้ามาฟรีใส่ 0 หรือเว้นว่าง ระบบนำไปหักในกำไร/ขาดทุน ส่วนค่าคอมและยอดขายมาจากไฟล์ยอดขายเอง"
+            }
           >
             <Input
               type="number"
@@ -270,6 +330,46 @@ export default function ProductForm({ product, onDone, onCancel: cancelProp, pag
               disabled={saving}
             />
           </Field>
+
+          {/* ใช้เป็นอุปกรณ์ด้วย */}
+          {!pulled && (
+            <div className="space-y-3">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={asEquip}
+                onClick={() => setAsEquip(!asEquip)}
+                disabled={saving}
+                className="flex w-full items-center gap-3 rounded-3xl border border-white/70 bg-white/50 px-4 py-3 text-left"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">ใช้เป็นอุปกรณ์ด้วย</span>
+                  <span className="block text-xs text-muted">
+                    {linkedEq
+                      ? "ผูกกับอุปกรณ์แล้ว ชื่อ ลิงก์ และรูปจะเปลี่ยนตามกัน (ปิดเพื่อเลิกผูก)"
+                      : "ระบบสร้างอุปกรณ์ให้และผูกกันเอง แก้ชื่อ ลิงก์ รูปที่ไหนก็เปลี่ยนตามกัน ราคาไม่ถูกนับซ้ำ"}
+                  </span>
+                </span>
+                <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${asEquip ? "bg-accent" : "bg-zinc-300"}`}>
+                  <span
+                    className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${asEquip ? "left-[22px]" : "left-0.5"}`}
+                  />
+                </span>
+              </button>
+              {asEquip && !linkedEq && (
+                <Field label="หมวดหมู่อุปกรณ์">
+                  <OptionSelect
+                    kind="equipment_category"
+                    value={equipCat}
+                    onChange={setEquipCat}
+                    placeholder="เลือกหมวดหมู่"
+                    addLabel="เพิ่มหมวดหมู่ใหม่"
+                    disabled={saving}
+                  />
+                </Field>
+              )}
+            </div>
+          )}
 
           <details className="rounded-3xl border border-white/70 bg-white/40 p-4">
             <summary className="cursor-pointer list-none text-sm font-medium">
